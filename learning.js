@@ -6,8 +6,8 @@ window.setupLearning=({items,index,icon,E,link,row,saveBtn})=>{
  const notes=items.filter(x=>x.campus==='Lin'&&x.html&&x.kind==='论文精读')
  const documents=x=>x.docs||((x.id==='l01'&&x.campus)?['a29','a34'].map(id=>index.get(id)).map(r=>({title:r.title,path:r.file})):[])
  const youtubeURL=x=>[x.youtube,x.url].find(u=>u&&/^https:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\//i.test(u))
- function watchNote(u){
-  return `<div class="watch-note">${link(u,'在 YouTube 观看 '+icon('new',14),'txt')}<span>中国大陆播放可能需要 VPN</span></div>`
+ function watchNote(u,first=false){
+  return `<div class="watch-note">${link(u,(first?'在 YouTube 观看首讲 ':'在 YouTube 观看 ')+icon('new',14),'txt')}<span>中国大陆播放可能需要 VPN</span></div>`
  }
  function video(x){
   const u=youtubeURL(x)
@@ -19,9 +19,9 @@ window.setupLearning=({items,index,icon,E,link,row,saveBtn})=>{
   const path=(clip||'videoseries')+'?playsinline=1&rel=0'+(list?'&list='+list:'')
   const y=x.plenary
   return `<div class="movie"><button type="button" class="poster" data-film="${E(path)}" aria-label="播放 ${E(x.title)}">
-  <span class="filmbrand">${y?'ISSCC '+y.year:'YouTube'}<small>${y?'PLENARY  /  '+y.slot:list?'课程播放列表':'视频讲解'}</small></span>
+  <span class="filmbrand">${y?'ISSCC '+y.year:'YouTube'}<small>${y?'PLENARY  /  '+y.slot:list?'课程播放列表':x.requiresYT?'课程首讲':'视频讲解'}</small></span>
   <span class="playdisc"><svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M7 4v16l13-8z"/></svg></span>
-  <span class="filmcue">${y?E(x.by.split(' · ')[0]):'点击播放'}<small>${y?'播放大会报告':'通过 YouTube 加载'}</small></span></button></div>${watchNote(u)}`
+  <span class="filmcue">${y?E(x.by.split(' · ')[0]):x.requiresYT?'播放首讲':'点击播放'}<small>${y?'播放大会报告':'通过 YouTube 加载'}</small></span></button></div>${watchNote(u,x.requiresYT)}`
  }
  document.addEventListener('click',e=>{
   const play=e.target.closest('[data-film]')
@@ -134,8 +134,10 @@ window.setupStudy=({routes,index,E,icon,list,resourceRow})=>{
    const s=stageFor(r,key),i=r.steps.indexOf(s)
    const all=r.steps.length,trail='/path/'+id+'/'+s.key
    const cards=ids=>ids.map(k=>resourceRow(index.get(k),trail)).join('')
+   const notes=s.extra.filter(k=>index.get(k).noteLab)
+   const extra=s.extra.filter(k=>!index.get(k).noteLab)
    const further=['入门','进阶'].map(level=>{
-     const entries=s.extra.filter(k=>index.get(k).level===level)
+     const entries=extra.filter(k=>index.get(k).level===level)
      return entries.length?`<section class="study-more"><h3>${level} · ${entries.length} 项</h3>${cards(entries)}</section>`:''
    }).join('')
    const groups=levels.map(level=>[level,r.steps.filter(x=>x.level===level)])
@@ -157,7 +159,8 @@ window.setupStudy=({routes,index,E,icon,list,resourceRow})=>{
       <h2>${E(s.title)}</h2><p>${E(s.task)}</p>
       <h3 class="study-part">核心资料</h3>
       <div class="study-core">${cards(s.read)}</div>
-      ${s.extra.length?`<details class="study-extra"><summary>延伸阅读 · ${s.extra.length} 项 ${icon('plus',17)}</summary>${further}</details>`:''}
+      ${notes.length?`<details class="study-extra study-notes"><summary>应用笔记 · ${notes.length} 项 ${icon('plus',17)}</summary>${cards(notes)}</details>`:''}
+      ${extra.length?`<details class="study-extra"><summary>延伸阅读 · ${extra.length} 项 ${icon('plus',17)}</summary>${further}</details>`:''}
      </section>
      <section class="study-practice panel">
       <div class="practice-head"><h2>互动实验</h2><a class="txt" data-lab-full href="#lab/${s.labs[0][0]}">独立打开 ↗</a></div>

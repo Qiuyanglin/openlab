@@ -58,11 +58,11 @@ const topics=[
  ['rf','射频电路','匹配、噪声与收发机','violet','design08','r01','r03','用双端口测量和史密斯圆图解释射频信号如何传输。'],
  ['eda','EDA 与版图','VLSI 与时序验证','orange','eda01','eda02','eda04','沿一条信号路径，理解网表如何变成可验证的版图。'],
  ['devices','半导体器件','PN 结与 MOS 器件','violet','nano09','nano10','nano11','从能带、偏置和电荷分布出发，读懂器件的特性曲线。'],
- ['fab','微纳工艺','光刻、刻蚀与沉积','blue','nano01','nano02','nano03','把每道加工步骤画成截面，理解图形怎样转移到晶圆上。'],
+ ['fab','微纳工艺','光刻、刻蚀与封装','blue','nano01','nano02','nano03','用截面图追踪晶圆加工、硅通孔与先进封装，理解工艺参数怎样影响器件和互连。'],
  ['materials','材料表征','显微、衍射与测量','teal','nano05','nano06','nano07','从研究问题选择测量方法，区分仪器信号和材料结论。'],
  ['board','工程测试','PCB 与仪器自动化','orange','pcb01','pcb02','circuit09','从原理图和电路板走线，到测试记录与自动化采集。']
 ].map(([id,name,brief,tone,course,video,lab,goal])=>({id,name,brief,tone,course,video,lab,goal}))
-const kinds=['系统课程','视频讲解','讲义与教程','动手实验','开源工具','论文精读','工具与模板','制度与指南']
+const kinds=['系统课程','视频讲解','讲义与教程','应用笔记','动手实验','开源工具','论文精读','工具与模板','制度与指南']
 const areas=[...topics.map(t=>t.name),'科研通识',...(local?['校园生活']:[])]
 const markedSource=items.find(x=>x.stamp)
 const field=x=>x.area||x.cat
@@ -170,9 +170,9 @@ function subjectDirectory(){
 // Each column names a concrete destination in that part of the course.
 const routeTopics={
  analog:['晶体管与放大器','反馈与滤波','数据转换'],
- digital:['逻辑与 RTL','时序与状态机','接口与低功耗'],
+ digital:['逻辑与 RTL','时序与状态机','计算架构'],
  rf:['接收链与匹配','噪声与混频','采样与发射'],
- fab:['光刻与氧化','刻蚀与掺杂','堆叠与良率'],
+ fab:['光刻与氧化','刻蚀与掺杂','封装与良率'],
  board:['原理图与测点','供电与采样','眼图与复测'],
  eda:['网表与连接','模型与时序','流水线与互连'],
  devices:['能带与 PN 结','MOS 特性','缩放与失配'],
@@ -207,7 +207,7 @@ function extras(){
 const typeIcon=x=>x.kind=='动手实验'?'lab':x.kind=='系统课程'?'book':x.ext=='视频'?'play':x.kind=='开源工具'?'list':'doc'
 const row=x=>resourceRow(x)
 function resourceRow(x,trail=""){
- const meta=[current()[0]==='topic'?'':field(x),x.plenary?'视频讲解 · ISSCC '+x.plenary.year:x.kind,x.by,x.lang].filter(Boolean).map(part=>`<span>${E(part)}</span>`).join(' · ')
+ const meta=[current()[0]==='topic'?'':field(x),x.plenary?'视频讲解 · ISSCC '+x.plenary.year:x.kind,x.noteLab?x.by.split(' · ')[0]:x.by,x.lang].filter(Boolean).map(part=>`<span>${E(part)}</span>`).join(' · ')
  const tone=({'系统课程':'blue','视频讲解':'violet','动手实验':'teal','开源工具':'orange'})[x.kind]||'blue'
  return `<div class="row"><a href="#read/${x.id}${trail}"><span class="tile ${tone}">${icon(typeIcon(x),21)}</span><div><h3>${E(x.title)}</h3><p>${meta}${learning.youtubeURL(x)?'<span class="vpn-tag">视频可能需 VPN</span>':''}</p></div></a>${saveBtn(x.id)}</div>`
 }
@@ -219,6 +219,14 @@ const learning=window.setupLearning({items,index,icon,E,link,row,saveBtn})
 const providerRules=[
  ['TI',['德州仪器','德仪','texasinstruments'],/\bTI\b|德州仪器/i],
  ['ADI',['亚德诺','analogdevices','亚德诺半导体'],/\bADI\b|Analog Devices|亚德诺/],
+ ['ams OSRAM',['欧司朗','艾迈斯欧司朗','osram','amsosram','orsam'],/ams OSRAM|ams-osram\.com/i],
+ ['Broadcom',['博通','avago','安华高'],/\bBroadcom\b|docs\.broadcom\.com/i],
+ ['NVIDIA',['英伟达','輝達','辉达','英偉達'],/\bNVIDIA\b/i],
+ ['Apple',['苹果','苹果公司','苹果开发者','wwdc','appledeveloper'],/developer\.apple\.com|\bApple\b/i],
+ ['Arm',['安谋','armlearningpaths'],/learn\.arm\.com|\bArm ·/i],
+ ['台积电',['tsmc','台積電','台積公司','台积公司','臺積電'],/tsmc\.com|台积电/i],
+ ['阳明交通大学',['阳明交大','阳明交通','台湾交大','交大','陽明交通大學','陽明交大','nycu','nctu'],/阳明交通大学|\.nycu\.edu\.tw/i],
+ ['新竹清华大学',['台湾清华','清华大学','nthu','清華大學','清华','新竹清华','台湾清华大学','國立清華大學','新竹清華大學'],/新竹清华大学|\.nthu\.edu\.tw/i],
  ['Maxim',['美信','美信半导体','maximintegrated'],/\bMaxim\b|美信/i],
  ['SSCS',['ieeesscs','固态电路学会','ieee固态电路学会'],/\bSSCS\b/i],
  ['ESSCIRC / ESSERC',['欧固','欧洲固态电路会议','esscirc/esserc'],/\b(?:ESSCIRC|ESSERC)\b/i],
@@ -246,6 +254,7 @@ function termScore(x,t,title,meta,body){
  const provider=providerRules.find(([label,aliases])=>label.toLowerCase()===t||aliases.includes(t))
  if(provider)return comesFrom(x,provider[0])?7:0
  if(/^(超?大规模(集成)?电路(设计)?|超大规模集成|vlsi)$/.test(t))t='vlsi'
+ if(/^(?:应用笔记|applicationnotes?|应用报告)$/.test(t))return x.noteLab?10:0
  if((t==='微电子'||t==='微电子学'||t==='microelectronics')&&['半导体器件','微纳工艺','材料表征'].includes(field(x)))return 6
  return title.includes(t)?10:meta.includes(t)?4:body.includes(t)?1:0
 }
@@ -287,9 +296,9 @@ function filterLibrary(k,q,c,f,tag,provider){
  const subset=second.filter(x=>comesFrom(x,provider))
  const choices=tagsFor(subset)
  if(!choices.includes(tag))tag=''
- const terms=q.trim().replace(/\b(Analog Devices|Texas Instruments|Maxim Integrated|IEEE SSCS)\b/gi,m=>m.replace(/ /g,'')).split(/\s+/).map(flat).filter(Boolean)
+ const terms=q.trim().replace(/\b(Analog Devices|Texas Instruments|Maxim Integrated|IEEE SSCS|ams OSRAM|Application Notes?)\b/gi,m=>m.replace(/ /g,'')).split(/\s+/).map(flat).filter(Boolean)
  const results=subset.filter(x=>tagMatch(x,tag)).map(x=>{
- const title=flat(x.title),meta=flat([x.by,x.stamp,x.keywords,field(x),x.cat,x.kind,x.lang,x.level,x.desc,x.ext,x.license,x.youtube?'YouTube':''].join(' ')),body=terms.length?flat(text[x.id]||x.html?.replace(/<[^>]*>/g,'')):''
+ const title=flat(x.title),meta=flat([x.by,x.original,x.stamp,x.keywords,field(x),x.cat,x.kind,x.lang,x.level,x.desc,x.ext,x.license,x.youtube?'YouTube':''].join(' ')),body=terms.length?flat(text[x.id]||x.html?.replace(/<[^>]*>/g,'')):''
  const points=terms.map(t=>termScore(x,t,title,meta,body))
  return {x,score:points.includes(0)?-1:points.reduce((a,b)=>a+b,0)}
  }).filter(x=>x.score>=0).sort((a,b)=>b.score-a.score||areas.indexOf(field(a.x))-areas.indexOf(field(b.x))||kinds.indexOf(a.x.kind)-kinds.indexOf(b.x.kind))
@@ -309,7 +318,7 @@ function filterLibrary(k,q,c,f,tag,provider){
   }
   return (name?heading(name+' <small class="tally">'+arr.length+'</small>',t?'topic/'+t.id:'','进入分区'):'')+`<div class="panel results">${compactRows(arr.map(r=>r.x),preview)}</div>`
  }).join('')
- return intro(title,saved?'收藏保存在当前浏览器。':course?'可按来源筛选 SSCS 和欧固课程。国内播放 YouTube 视频可能需要 VPN。':local?'可搜索本机资料和开放课程。长篇 PDF 仅索引前 15,000 个字符。':'可按专业和来源筛选，试试搜索「TI 运放」「ADI 采样」或「美信 电源」。')+
+ return intro(title,saved?'收藏保存在当前浏览器。':course?'可按来源筛选阳明交大、新竹清华、SSCS 和欧固等课程。国内播放 YouTube 视频可能需要 VPN。':local?'可搜索本机资料和开放课程。长篇 PDF 仅索引前 15,000 个字符。':'可按专业、类型或来源筛选。搜索「应用笔记」可查看厂商原文与配套实验。')+
  (course&&!q&&!c&&!f&&!tag&&!provider?learning.banner():'')+
  `<div class="filters libraryfilters">${search(q)}<select id="category" aria-label="按方向筛选"><option value="">全部方向</option>${selectOptions(cats,c)}</select><select id="format" aria-label="按类型筛选"><option value="">全部类型</option>${selectOptions(types,f)}</select><select id="provider" aria-label="按来源筛选"><option value="">全部来源</option>${selectOptions(suppliers,provider)}</select><select id="scope" aria-label="按语言、阶段或许可筛选"><option value="">更多筛选</option>${selectOptions(choices,tag)}</select></div>
  ${!saved&&!f&&!provider&&!tag?window.labBench.resultsFor(q,c):''}
@@ -325,7 +334,7 @@ function detailsFor(x){
  const siblings=x.campus?related.filter(y=>y.campus===x.campus).slice(0,3).map(y=>y.id):[]
  const other=x.id.startsWith('cad')?'aalto':x.id=='a09'?'a15':x.id=='a15'?'a09':null
  const series=x.by?.split(' · ')[1]
- const sameSource=['Maxim','TI','ADI','SSCS'].find(n=>comesFrom(x,n))
+ const sameSource=['Maxim','TI','ADI','ams OSRAM','Broadcom','Apple','NVIDIA','Arm','台积电','阳明交通大学','新竹清华大学','SSCS'].find(n=>comesFrom(x,n))
  const words=String(x.title+' '+(x.keywords||'')).toLowerCase()
  function relevance(y){
   const tokens=String(y.keywords||'').toLowerCase().split(/[\s,，、]+/)
@@ -338,7 +347,7 @@ function detailsFor(x){
  const label={'系统课程':'进入课程','动手实验':'打开实验','开源工具':'查看项目','视频讲解':'观看视频'}[x.kind]||'打开原文'
  const head=x.stamp?`<a class="attribution" title="查看同组教程" href="#library/${U(x.stamp)}">${E(x.stamp)}</a>`:`<p class="credit">${E(x.by||x.cat)}</p>`
  return `<div class="crumb"><a href="#library">知识库</a><i>/</i><a href="${t?'#topic/'+t.id:'#library//'+U(field(x))}">${E(field(x))}</a></div><div class="reading">
- <article class="panel paper"><div class="titleRow"><h1>${E(x.title)}</h1>${saveBtn(x.id)}</div>${head}<p class="meta">${E(info)}</p><p class="lead">${E(x.desc)}</p>
+ <article class="panel paper"><div class="titleRow"><h1>${E(x.title)}</h1>${saveBtn(x.id)}</div>${head}<p class="meta">${E(info)}</p>${x.original?`<p class="note-original">原题　${E(x.original)}</p>`:''}<p class="lead">${E(x.desc)}</p>${x.accessNote?`<p class="hint">${E(x.accessNote)}</p>`:''}
  ${/^(aalto|cad\d)/.test(x.id)?'':window.labBench.jump(x.id)}${learning.reader(x)}
  <div class="${x.campus?'reference-only':'actions'}">${x.file?link(x.file,x.ext=='PDF'?'单独查看 PDF':'下载 '+E(x.ext),x.campus?'txt':'btn'):''}${x.url&&x.url!==learning.youtubeURL(x)?link(x.url,(x.campus?(x.lab?'论文原文':'原始出处'):x.file?'查看原始出处':x.ext==='PDF'?'查看 PDF':x.id.startsWith('cad')?'原版 Notebook':label)+icon('new',16),x.campus?'txt':x.file?'btn outlined':'btn'):''}${x.lab?link(x.lab,'实验室原文'+icon('new',16),'txt'):''}${x.md?`<a href="${E(x.md)}" download class="txt">下载 Markdown</a><a href="${E(x.svg)}" download class="txt">下载图示</a>`:''}</div>
  ${comesFrom(x,'SSCS')?'<div class="supplements">'+link(x.id.startsWith('ssci')?'https://sscs.ieee.org/education/circuit-insights/':x.id.startsWith('ssbc')?'https://sscs.ieee.org/education/sscs-video-series/the-beauty-of-circuits/':'https://sscs.ieee.org/education/','SSCS 官方课程介绍 '+icon('new',14),'txt')+'</div>':''}
@@ -384,6 +393,7 @@ function about(){
 }
 const current=()=>location.hash.slice(1).split('/').map(decode)
 function render(){
+ window.labBench.close()
  let [k,id='',c='',f='',tag='',provider='']=current();k=k||'home'
  const active=k==='read'&&c==='path'?'paths':k=='topic'?'areas':k=='path'?'paths':k=='isscc'||(k=='read'&&index.get(id)?.plenary)?'courses':k=='read'?'library':k
  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash=='#'+active))
@@ -396,7 +406,7 @@ function render(){
  else if(k=='paths')view=intro('学习路线','从入门到进阶，每个阶段都有资料、实验和自测题。进度保存在当前浏览器。')+trailList()
  else if(k=='path')view=study.page(id,c)
  else if(['saved','library','courses'].includes(k))view=filterLibrary(k,id,c,f,tag,provider)
- else if(k=='read'&&index.has(id))view=(c==='path'?study.back(f,tag):'')+detailsFor(index.get(id))
+ else if(k=='read'&&index.has(id))view=(c==='path'?study.back(f,tag):c==='lab'&&f&&(index.get(id).noteLab||index.get(id).companion)===f?`<a class="path-back" href="#lab/${f}">← 返回实验 · ${E(window.labBench.name(f))}</a>`:'')+detailsFor(index.get(id))
  else if(k=='qa')view=intro('科研问答','按遇到的问题查找分析思路和对应资料。')+`<div class="panel">${questions.map((_,i)=>faq(i,i===0)).join('')}</div>`
  else if(k=='lab')view=window.labBench.page(id,c,index,E)
  else if(k=='contribute')view=contribute()

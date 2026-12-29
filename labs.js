@@ -937,6 +937,1604 @@ window.makeApplied=({fmt,stat,plot})=>{
 }
 
 ;
+'use strict'
+// Optoelectronics teaching models. Calculations are shared by the graph and the illustration.
+window.makeOptics=({fmt,stat,plot})=>{
+ const model=(title,group,question,cfg,chartTitle,legends,x,y,formula,model,preset,values,calc)=>({
+  title,group,question,cfg,chartTitle,legends,x,y,formula,model,preset,apply:s=>Object.assign(s,values),
+  render:s=>{
+   const [xt,yt,curves,values,note,dots=[]]=calc(s)
+   return {plot:plot({xt,yt,curves,dots,label:chartTitle}),readings:values.map(([k,v])=>stat(k,v)).join(''),note}
+  }
+ })
+ const control=(k,label,a,b,step,v,u)=>[k,label,a,b,step,v,x=>fmt(x,3)+' '+u]
+ const pct=key=>control(key,({r:'红光',g:'绿光',b:'蓝光'})[key]+'占空比',0,100,1,{r:100,g:40,b:10}[key],'%')
+ const i=(v,r)=>1000*Math.max(0,5-v)/r
+ const board='工程测试'
+ return {
+ leddrive:model('双支路 LED 限流','半导体器件','正向压降偏低的那一颗，怎样选电阻才能让电流相同？',
+  [control('vf','B 的正向压降',2.2,3.4,.05,2.7,'V'),control('ra','A 的限流电阻',100,470,10,200,'Ω'),control('rb','B 的限流电阻',100,470,10,200,'Ω')],
+  '两条独立限流支路',['支路 A','支路 B'],'电源电压 (V)','电流 (mA)',
+  'I = max(0, V电源 − Vf) / R','两条并联支路各用一只电阻，A 的压降固定为 3 V。以恒压降模型算电流，不代表实际发光效率或器件选型。',
+  '让两支路同为 10 mA',{vf:2.7,ra:200,rb:230},({vf,ra,rb})=>{
+    const a=i(3,ra),b=i(vf,rb)
+    return [[0,1.5,3,4.5,6],[40,30,20,10,0],[u=>25*Math.max(0,6*u-3)/ra,u=>25*Math.max(0,6*u-vf)/rb],
+     [['A 支路',fmt(a)+' mA'],['B 支路',fmt(b)+' mA'],['电流差',fmt(Math.abs(a-b))+' mA']],
+     '在 5 V 供电下，若要与 A 电流相同，B 的理论阻值为 '+fmt(1000*(5-vf)/a)+' Ω。两颗 LED 电流相同也可能有亮度差异。',[[5/6,a/40,'teal'],[5/6,b/40,'teal']]]
+  }),
+ ledmix:model('RGB 三路 PWM 混色','数字设计','三路脉冲同频，为什么改变占空比能改变颜色？',
+  [pct('r'),pct('g'),pct('b')],'三路同相脉宽调制',['红通道','绿通道','蓝通道'],'每周期进度 (%)','独立通道 · 高低电平',
+  '平均光输出 ∝ 占空比 × 导通光输出','理想三路开关，周期起点同时置高，各通道归一化效率相同。混色预览将线性 RGB 编码为 sRGB，不模拟具体 LED 的光谱和温漂。',
+  '等占空比混成中性灰',{r:45,g:45,b:45},({r,g,b})=>{
+   const v=[r,g,b]
+   return [[0,25,50,75,100],['','R 1','R 0','G 1','G 0','B 1','B 0',''],v.map((d,k)=>u=>(5-2*k+Number((u%1)*100<d))/7),v.map((x,k)=>[['红光','绿光','蓝光'][k],x+'%']),
+    '把三路按同一比例调低，混色比例保持不变。单独调低一路，观察平均颜色怎样偏向另外两路。']
+  }),
+ proximity:model('接近检测与串扰抵消',board,'没有目标物，为什么也会触发接近告警？',
+  [control('signal','目标回波',0,120,1,25,'计数'),control('cross','固定串扰',0,80,1,50,'计数'),control('offset','校准扣除',0,80,1,0,'计数')],
+  '回波强度与校准后读数',['测量值','触发门限'],'目标回波 (计数)','校准后读数 (计数)',
+  '读数 = max(0, 回波 + 串扰 − 校准值)','简化的计数模型，读数达到 40 触发。假设环境光已扣除，未计入饱和、迟滞或随机波动。回波不直接表示物距。',
+  '遮住目标并校准零点',{signal:0,cross:50,offset:50},({signal,cross,offset})=>{
+    const f=s=>Math.max(0,s+cross-offset)
+    return [[0,30,60,90,120],[200,150,100,50,0],[u=>f(u*120)/200,()=>.2],[['未校准',signal+cross],['校准后',f(signal)],['无目标',f(0)>=40?'误触发':'未触发']],
+     '先把目标回波降到零，再调校准值。当前最少需要 '+Math.max(0,40-cross+offset)+' 个回波计数触发。',[[signal/120,f(signal)/200,'teal']]]
+  }),
+ ledheat:model('LED 热阻与结温',board,'同样的电功率，封装和板级散热怎样改变结温？',
+  [control('p','电输入功率',.1,3,.1,1,'W'),control('eta','光功率占比',10,60,1,30,'%'),control('board','焊点至环境热阻',5,50,1,25,'K/W')],
+  '固定环境温度下的稳态升温',['结温','焊点温度'],'输入电功率 (W)','温度 (°C)',
+  'Tj = Ta + (P电 − P光) × (Rjs + Rsa)','假设环境温度 25 °C、结到焊点热阻 8 K/W，所有热量经同一串联热路传导。稳态模型仅说明关系，不能作为实际工作限值。',
+  '改善板级散热',{p:1,eta:30,board:8},({p,eta,board})=>{
+   const heat=p*(1-eta/100),f=(x,R)=>25+x*(1-eta/100)*R
+   return [[0,.75,1.5,2.25,3],[200,150,100,50,0],[u=>f(3*u,8+board)/200,u=>f(3*u,board)/200],[['发热功率',fmt(heat,3)+' W'],['焊点温度',fmt(f(p,board))+' °C'],['结温',fmt(f(p,8+board))+' °C']],
+    '热阻串联时，结到焊点的温差为 '+fmt(8*heat)+' K。改变板级热阻只改变后半段温差。',[[p/3,f(p,8+board)/200,'teal'],[p/3,f(p,board)/200,'teal']]]
+  }),
+ padfit:model('贴装吸嘴与透镜避让','微纳工艺','吸嘴外沿还在封装内，内沿就一定能避开透镜吗？',
+  [control('lens','透镜直径',1,3,.05,2,'mm'),control('hole','吸嘴内径',1.2,3.4,.05,2.5,'mm'),control('dx','中心偏移',0,.6,.01,.3,'mm')],
+  '装配偏移与几何余量',['透镜避让','外缘支承'],'中心偏移 (mm)','剩余间隙 (mm)',
+  '内侧余量 = (D内 − D透镜) / 2 − |Δx|','圆环吸嘴外径 3.6 mm，方形封装边长 4.4 mm。只考虑沿一条轴的刚性平移。未计入公差、表面曲率和接触压力。',
+  '让吸嘴回到正中',{lens:2,hole:2.5,dx:0},({lens,hole,dx})=>{
+   const a=(hole-lens)/2,b=.4
+   return [[0,.15,.3,.45,.6],[1.5,.75,0,-.75,-1.5],[a,b].map(k=>u=>.5+(k-.6*u)/3),[['内侧余量',fmt(a-dx,3)+' mm'],['外侧余量',fmt(b-dx,3)+' mm'],['几何检查',Math.min(a,b)<dx-1e-8?'越界':'未越界']],
+    '要同时检查透镜和封装边界。'+(a<0?'即使同心，吸嘴也会覆盖部分透镜。':'本例允许的中心偏移最多为 '+fmt(Math.min(a,b),3)+' mm。'),[[dx/.6,.5+(a-dx)/3,'teal']]]
+  })
+ }
+}
+window.sceneOptics=({scene,fmt,clamp,seq,line,rect,dot,label,box,arrow,flow,place,ground,resistor,cap,sw,op,gauge,blue,teal,ink,muted,white,orange,grey,mint,sand,soft})=>{
+ scene('leddrive','限流电路',({vf,ra,rb},t)=>{
+   const branch=(x,v,r,col)=>{
+    const ma=1000*(5-v)/r
+    return resistor(x,42,70,90)+line('M'+x+' 112v24m0 32v44')+dot(x,42)+dot(x,212)+
+     dot(x,152,19+ma/3,'none',col)+place(x,152,'<path d="M-12 -14H12L0 14Z" fill="'+col+'"/>'+line('M-13 14h26',ink,3))+
+     arrow(x+28,140,x+46,125,col)+arrow(x+33,150,x+51,135,col)+label(x+25,88,r+' Ω',ink,18,'start')+
+     label(x-34,157,v+' V',muted,17,'end')+flow('M'+x+' 172v38',t,col,4)+label(x,242,fmt(ma)+' mA',col)
+   }
+   return [line('M62 42H368M62 212H368')+ground(62,212)+label(60,29,'5 V',blue)+branch(150,3,ra,teal)+branch(368,vf,rb,orange)+label(150,26,'A')+label(368,26,'B'),
+    '两支路独立限流，光圈大小随电流变化。改变 B 的正向压降，检查 A 的电流是否也会改变。']
+ },'电流方向')
+ scene('ledmix','三色混光',({r,g,b},t)=>{
+   const levels=[r,g,b],col=['#d63643','#008960','#1d63ef']
+   const rgb=levels.map(v=>Math.round(255*(v<=.31308 ? .1292*v:1.055*(v/100)**(1/2.4)-.055)))
+   return [seq(3,i=>{
+     const y=52+73*i,on=(t%1)*100<levels[i]
+     return label(24,y+6,'RGB'[i],col[i])+rect(52,y-12,170,24,grey,'none',4)+rect(52,y-12,levels[i]*1.7,24,col[i],'none',4)+
+      line('M'+(52+(t%1)*170)+' '+(y-19)+'v38',ink,2.2)+dot(264,y,16,on?col[i]:white,col[i])+line('M285 '+y+'L353 125',on?col[i]:grey,on?4:2)
+   })+dot(408,125,66,'rgb('+rgb.join(',')+')',ink)+label(409,32,'周期平均色')+label(409,226,rgb.join(' · '),muted,18),
+    '竖线标出当前相位，三个小灯显示瞬时开关，大圆显示整个周期的平均颜色。']
+ },'PWM 相位')
+ scene('proximity','发射与接收',({signal,cross,offset},t)=>{
+   const y=Math.max(0,signal+cross-offset)
+   return [rect(34,158,452,23,soft,blue,4)+label(260,176,'盖板',ink,16)+box(53,198,100,39,'发射',mint,teal)+box(367,198,100,39,'接收')+
+    (signal?rect(170,31,180,22,grey,muted,4)+line('M103 198L260 53L417 198',teal,1+signal/25)+flow('M103 198L260 53L417 198',t,teal,6):'')+
+    (cross?line('M103 198L260 158L417 198',orange,1+cross/16)+flow('M103 198L260 158L417 198',t,orange,6):'')+
+    label(260,111,'回波 '+signal,teal,17)+label(260,219,'串扰 '+cross,orange,18)+label(445,40,y>=40?'已触发':'未触发',y>=40?orange:muted),
+    '绿线表示目标反射，橙线表示盖板串扰。校准只对接收计数作扣除，不改变物理光路。']
+ },'光路方向')
+ scene('ledheat','热传导截面',({p,eta,board},t)=>{
+   const q=p*(1-eta/100)
+   return [rect(47,145,250,42,mint,teal)+rect(86,125,172,20,'#df9f56',orange)+rect(112,89,120,36,sand,orange)+label(172,113,'LED 芯片')+
+    seq(3,i=>arrow(132+i*40,81,118+i*54,25,blue,1+eta*p/36)+arrow(129+i*42,139,129+i*42,219,orange,1+q*2))+
+    flow('M172 125V214',t,orange,5)+label(172,244,'环境 25 °C',muted,17)+
+    label(316,65,'结温 '+fmt(25+q*(8+board))+' °C',orange,18,'start')+label(316,133,'焊点 '+fmt(25+q*board)+' °C',ink,18,'start')+label(316,185,'板级 '+board+' K/W',teal,18,'start'),
+    '蓝色表示向外发光，橙色表示通过焊点和电路板散热。箭头表示能量流向，温度为稳态值。']
+ },'能量流向')
+ scene('padfit','贴装俯视图',({lens,hole,dx})=>{
+   const x=171+46*dx,ok=(hole-lens)/2>=dx-1e-8&&dx<=.4
+   return [rect(70,26,202.4,202.4,soft,blue,4)+dot(171,127,23*lens,mint,teal)+
+    dot(x,127,23*(3.6+hole)/2,'none').replace('stroke="none" stroke-width="2"','stroke="'+(ok?blue:orange)+'" stroke-opacity=".53" stroke-width="'+23*(3.6-hole)+'"')+
+    line('M157 127h28M171 113v28',teal,2)+dot(x,127,4,ok?blue:orange)+
+    label(325,55,'封装 4.4 mm',blue,18,'start')+label(325,96,'透镜 '+lens+' mm',teal,18,'start')+
+    label(325,137,'偏移 '+dx+' mm',ink,18,'start')+box(328,171,154,42,ok?'未越界':'出现干涉',ok?mint:sand,ok?teal:orange),
+    '绿色圆盘是透镜，圆环是吸嘴接触区。圆环碰到透镜或越出外框时，剩余间隙会变成负值。']
+ },'')
+}
+
+;
+'use strict'
+// A deliberately small machine. Its parameters are pedagogical, not specifications
+// for any particular manufacturer. Reuse the same arithmetic for diagrams and plots.
+const lineUse=(stride,offset,count=16)=>{
+ const ids=Array.from({length:count},(_,i)=>Math.floor((offset+i*stride)/16))
+ return {ids,lines:new Set(ids).size}
+}
+const residency=(size,r,blocks)=>{
+ const threads=Math.floor(2048/size),regs=Math.floor(65536/(size*r))
+ return Math.min(threads,regs,blocks,16)
+}
+const extraCycles=(freq,penalty,mpki)=>freq*penalty/100+mpki*40/1000
+window.makeComputer=({fmt,stat,plot})=>{
+ const control=(k,label,a,b,step,v,u)=>[k,label,a,b,step,v,x=>fmt(x)+' '+u]
+ return {
+ cacheline:{
+   group:'数字设计',title:'访存步长与缓存行',question:'读相同数量的元素，为什么总线流量会翻几倍？',
+   cfg:[control('stride','步长',1,32,1,1,'个元素'),control('offset','起始偏移',0,15,1,0,'个元素'),control('count','读取次数',4,16,1,16,'次')],
+   chartTitle:'访问请求与整行搬运量',legends:['搬运字节','有效字节'],x:'步长 (个元素)',y:'字节',
+   formula:'效率 = 4N / (64 × 不同缓存行数)',
+   model:'每个元素 4 B，每条缓存行 64 B。假定冷缓存、无预取和无替换，每条触及的缓存行只搬入一次。忽略页表及其他访问。',
+   preset:'从行尾跨到下一行',apply:s=>Object.assign(s,{stride:1,offset:15,count:16}),
+   render:({stride,offset,count})=>{
+    const {lines}=lineUse(stride,offset,count)
+    return {plot:plot({xt:[1,8.75,16.5,24.25,32],yt:[1024,768,512,256,0],curves:[u=>lineUse(Math.round(1+u*31),offset,count).lines/16,()=>count/256],dots:[[(stride-1)/31,lines/16,'teal']],label:'步长增大使访问分散到更多缓存行'}),
+     readings:stat('触及行数',lines+' 行')+stat('搬运量',lines*64+' B')+stat('有效占比',fmt(count/lines/16*100)+'%'),
+     note:'只用到 '+4*count+' B。先保持连续访问并改变首地址，再增大步长，区分对齐损失和空间局部性损失。'}
+   }
+ },
+ occupancy:{
+   group:'数字设计',title:'寄存器预算与线程驻留',question:'增加每线程寄存器用量，能同时留在核心上的线程组会怎样变化？',
+   cfg:[control('size','每组线程',64,512,64,256,'个'),control('regs','每线程寄存器',8,128,4,32,'个'),control('blocks','待调度组数',1,32,1,16,'组')],
+   chartTitle:'驻留组数的离散台阶',legends:['实际可驻留','不计寄存器限制'],x:'每线程寄存器数',y:'驻留组数',
+   formula:'N驻留 = min(N供给, 16, ⌊2048/T⌋, ⌊65536/(T R)⌋)',
+   model:'虚构的单个计算单元。上限 2048 个线程、16 组、65536 个寄存器，整组分配。忽略分配粒度、共享内存与其他约束。占用率仅表示线程槽使用率。',
+   preset:'使寄存器成为瓶颈',apply:s=>Object.assign(s,{size:256,regs:64,blocks:16}),
+   render:({size,regs,blocks})=>{
+    const n=residency(size,regs,blocks),x=(regs-8)/120
+    return {plot:plot({xt:[8,38,68,98,128],yt:[16,12,8,4,0],curves:[u=>residency(size,Math.round(8+120*u),blocks)/16,()=>residency(size,1,blocks)/16],dots:[[x,n/16,'teal']],label:'寄存器和线程槽限制并发线程组'}),
+     readings:stat('驻留组数',n+' 组')+stat('寄存器用量',String(n*size*regs))+stat('线程占用率',fmt(100*n*size/2048)+'%'),
+     note:'驻留线程可帮助隐藏等待，实际吞吐还取决于指令依赖和存储带宽。减少寄存器也可能带来额外访存。'}
+   }
+ },
+ cpistall:{
+   group:'数字设计',title:'流水线停顿与每指令周期',question:'先优化分支预测还是先减少访存失效？',
+   cfg:[control('freq','每百条误预测',0,10,1,4,'次'),control('penalty','每次误预测损失',2,20,1,10,'周期'),control('mpki','每千条缓存失效',0,50,1,10,'次')],
+   chartTitle:'误预测频率与执行周期',legends:['总 CPI','无缓存失效'],x:'每百条指令的误预测次数',y:'平均周期 / 指令',
+   formula:'CPI = 1 + f误预测 × 损失 + 40 × MPKI / 1000',
+   model:'单发射顺序执行，基准 CPI 为 1，每次缓存失效额外花 40 周期。假设惩罚时间完全串行，无重叠，时钟频率固定。',
+   preset:'消除分支误预测',apply:s=>{s.freq=0},
+   render:({freq,penalty,mpki})=>{
+    const cpi=1+extraCycles(freq,penalty,mpki)
+    return {plot:plot({xt:[0,2.5,5,7.5,10],yt:[5,4,3,2,1],curves:[u=>extraCycles(10*u,penalty,mpki)/4,u=>u*penalty/40],dots:[[freq/10,(cpi-1)/4,'teal']],label:'误预测和缓存失效对 CPI 的贡献'}),
+     readings:stat('总 CPI',fmt(cpi,3))+stat('IPC',fmt(1/cpi,3))+stat('停顿占比',fmt(100*(1-1/cpi))+'%'),
+     note:'每千条指令的分支损失为 '+freq*10*penalty+' 周期，缓存损失为 '+mpki*40+' 周期。对比真实处理器时需检查两类损失是否重叠。'}
+   }
+ }
+ }
+}
+window.sceneComputer=({scene,fmt,seq,rect,dot,label,box,arrow,gauge,blue,teal,ink,muted,white,orange,grey,mint,sand,soft})=>{
+ scene('cacheline','缓存映射',({stride,offset,count},t)=>{
+   const n=Math.min(count,1+Math.floor(count*t)),{ids,lines}=lineUse(stride,offset,n)
+   const touched=new Set(ids)
+   const selected=ids[n-1]
+   return [label(260,30,'已访问 '+n+' / '+count+' 个元素',blue)+
+    seq(32,i=>{
+      const x=38+56*(i%8),y=55+40*Math.floor(i/8),on=touched.has(i)
+      return rect(x,y,48,32,i===selected?blue:on?mint:grey,'none',4)+label(x+24,y+22,i,i===selected?white:on?teal:muted,17)
+    })+label(260,237,'行号 '+selected+'    ·    已搬入 '+lines*64+' B',ink),
+    '每格代表一条缓存行。蓝色是当前行，浅绿是之前访问过的行。增大步长，观察跳过了哪些行。']
+ },'访问次序')
+ scene('occupancy','资源分配',({size,regs,blocks})=>{
+   const n=residency(size,regs,blocks)
+   return [label(260,31,'线程组槽位',ink)+seq(16,i=>box(36+57*(i%8),49+42*Math.floor(i/8),49,34,i<n?String(i+1):'·',i<n?mint:grey,i<n?teal:muted,17))+
+    label(35,166,'线程',blue,18,'start')+gauge(98,155,264,n*size/2048,blue)+label(486,166,fmt(100*n*size/2048)+'%',blue,18,'end')+
+    label(35,214,'寄存器',orange,18,'start')+gauge(98,203,264,n*size*regs/65536,orange)+label(486,214,fmt(100*n*size*regs/65536)+'%',orange,18,'end'),
+    '绿格是已驻留的线程组。比较剩余的线程和寄存器能否容纳完整的下一组。']
+ },'')
+ scene('cpistall','周期分配',({freq,penalty,mpki},t)=>{
+   const costs=[1000,freq*10*penalty,40*mpki],total=costs.reduce((a,b)=>a+b),colors=[blue,orange,teal]
+   let pos=31
+   const bar=costs.map((v,i)=>{const a=pos;pos+=458*v/total;return rect(a,68,pos-a,51,colors[i])}).join('')
+   return [label(260,33,'每千条指令共 '+total+' 周期')+bar+arrow(31+t*458,46,31+t*458,64,ink)+
+    seq(3,i=>label(95+165*i,171,['基础执行','分支损失','缓存失效'][i],colors[i])+label(95+165*i,210,costs[i]+' 周期',colors[i],18)),
+    '按来源合并周期，段长表示总时间占比。各段顺序不代表实际指令轨迹。']
+ },'周期占比')
+}
+
+;
+'use strict'
+// Abstract 2.5D package. One independently wired 1024-bit interface per HBM stack.
+window.makePackaging=({fmt,stat,plot})=>({
+ tsvreveal:{
+   group:'微纳工艺',title:'晶圆减薄与硅通孔露出',question:'背磨后还要去掉多少硅，才能看见埋在里面的硅通孔？',
+   cfg:[['depth','硅通孔深度',40,80,1,60,v=>v+' μm'],['cover','背磨后剩余盖硅',2,16,1,8,v=>v+' μm'],['etch','选择性去硅量',0,24,1,12,v=>v+' μm']],
+   chartTitle:'去硅量与通孔端部位置',legends:['剩余盖硅','通孔露出'],x:'选择性去硅量 (μm)',y:'厚度 (μm)',
+   formula:'最终硅厚 = 通孔深度 + 盖硅厚度 − 去硅量',
+   model:'从厚度 110 μm 的局部截面开始。背磨停在孔端上方，再均匀刻蚀硅。忽略衬层消耗与面内偏差。露出的是带绝缘层的通孔端部，尚未打开电接触。',
+   preset:'去硅至孔端齐平',apply:s=>{s.etch=s.cover},
+   render:({depth,cover,etch})=>{
+     const h=etch-cover
+     return {plot:plot({xt:[0,6,12,18,24],yt:[24,18,12,6,0],curves:[u=>Math.max(0,cover/24-u),u=>Math.max(0,u-cover/24)],dots:[[etch/24,Math.abs(h)/24,'teal']],label:'先移除孔端上方的硅，随后通孔端部开始凸出'}),
+       readings:stat('最终硅厚',depth-h+' μm')+stat('剩余盖硅',Math.max(0,-h)+' μm')+stat('通孔露出',Math.max(0,h)+' μm'),
+       note:(h>0?'硅表面已低于孔端。':h<0?'孔端仍被硅覆盖。':'硅表面与孔端齐平。')+'保持去硅量不变，增加背磨后留下的硅，观察孔端什么时候重新被覆盖。'}
+   }
+ },
+ bgastrain:{
+   group:'微纳工艺',title:'焊点距中心越远，错位越大吗',question:'同一次温度变化，为什么封装角部的焊点比中心焊点更容易变形？',
+   cfg:[['span','最远焊点距中性点',2,16,1,10,v=>v+' mm'],['delta','热膨胀系数差',2,20,1,12,v=>v+' ppm/K'],['temp','温升',10,150,5,100,v=>v+' K'],['height','焊点高度',150,600,25,300,v=>v+' μm']],
+   chartTitle:'焊点位置与几何剪切应变',legends:['当前高度','两倍高度'],x:'距中性点 (mm)',y:'剪切应变 (%)',
+   formula:'Δu = Δα × ΔT × L　　γ ≈ Δu / h',
+   model:'基板比上层封装膨胀得快。取中心为零相对位移点，用两侧自由膨胀差估算几何剪切应变。忽略翘曲、塑性、蠕变与底部填充，不能据此预测寿命。',
+   preset:'比较 300 与 600 μm 焊点',apply:s=>Object.assign(s,{span:10,delta:12,temp:100,height:600}),
+   render:({span,delta,temp,height})=>{
+     const offset=span*delta*temp/1000,strain=100*offset/height,top=Math.max(1,Math.ceil(strain*1.25))
+     return {plot:plot({xt:[0,span/4,span/2,span*.75,span],yt:[top,top*.75,top*.5,top*.25,0],curves:[u=>u*strain/top,u=>u*strain/top/2],dots:[[1,strain/top,'teal']],label:'沿中性点向外，相对位移和几何剪切应变随距离线性增加'}),
+       readings:stat('边缘错位',fmt(offset,3)+' μm')+stat('边缘剪切应变',fmt(strain,3)+'%')+stat('中心错位','0 μm'),
+       note:'相同热膨胀失配下，把焊点高度翻倍，边缘相对位移不变，估计剪切应变减半。再试试把封装中心到角点的距离减半。'}
+   }
+ },
+ interposer:{
+   group:'微纳工艺',title:'中介层上的 HBM 与计算芯片',question:'多放一组 HBM，能给计算芯片多送多少数据？',
+   cfg:[['stacks','HBM 堆栈数',1,4,1,2,x=>x+' 组'],['rate','每引脚速率',1,8,.5,4,x=>fmt(x)+' Gb/s'],['util','有效传输比例',20,100,5,75,x=>x+'%']],
+   chartTitle:'引脚速率与聚合带宽',legends:['理论峰值','有效带宽'],x:'单引脚速率 (Gb/s)',y:'带宽 (GB/s)',
+   formula:'B = 堆栈数 × 1024 × 引脚速率 × 有效比例 / 8',
+   model:'每个堆栈有独立的 1024 位数据接口，引脚速率已计入双沿传输。按十进制 GB/s 计。忽略主控瓶颈和堆栈间负载不均，截面与速率仅作教学示意。',
+   preset:'四组堆栈，只有一半带宽有效',apply:s=>Object.assign(s,{stacks:4,rate:4,util:50}),
+   render:({stacks,rate,util})=>{
+    const peak=128*stacks*rate,use=peak*util/100,limit=1024*stacks
+    return {plot:plot({xt:[1,2.75,4.5,6.25,8],yt:[limit,.75*limit,limit/2,.25*limit,0],curves:[u=>(1+7*u)/8,u=>(1+7*u)*util/800],dots:[[(rate-1)/7,use/limit,'teal']],label:'固定引脚速率时，理想聚合带宽随独立堆栈数增加'}),
+     readings:stat('总数据位宽',1024*stacks+' 位')+stat('理论峰值',peak+' GB/s')+stat('有效带宽',fmt(use)+' GB/s'),
+     note:'每组峰值为 '+128*rate+' GB/s。把堆栈数翻倍，同时将有效比例减半，比较实际送达的字节数。增加单个堆栈内的存储层数，并不等于增加对外接口数。'}
+   }
+ }
+})
+window.scenePackaging=({scene,fmt,seq,rect,dot,label,line,blue,teal,ink,muted,white,orange,mint,soft,gauge,arrow,sand})=>{
+ scene('tsvreveal','减薄截面',({depth,cover,etch},t)=>{
+   const stop=depth+cover,h=110-(110-stop)*Math.min(1,2*t)-etch*Math.max(0,2*t-1)
+   const top=197-h*1.26,end=197-depth*1.26
+   const status=t<.5?'背面减薄':h>depth?'选择性去硅':h<depth?'孔端露出':'端面齐平'
+   return [label(161,30,status,blue)+rect(25,top,272,197-top,'#b3cbe3',ink)+
+     seq(3,i=>rect(67+77*i,end,32,197-end,mint,teal,3)+rect(72+77*i,end+5,22,192-end,'#f3a04d',orange))+
+     rect(25,197,272,16,ink)+label(161,239,'正面互连',ink,17)+
+     seq(4,i=>arrow(43+78*i,top-18,43+78*i,top-3,blue,2))+
+     label(405,36,'当前硅厚',muted,17)+label(405,61,fmt(h,1)+' μm',blue)+
+     label(405,99,h>depth?'盖硅厚度':'露出高度',muted,17)+label(405,124,fmt(Math.abs(h-depth),1)+' μm',teal)+
+     seq(3,i=>rect(340,151+30*i,18,16,['#b3cbe3','#f3a04d',mint][i],[ink,orange,teal][i],2)+label(370,165+30*i,['硅','铜填充','绝缘衬层'][i],ink,16,'start')),
+     '上方为晶圆背面。先背磨，再选择性去硅。动画显示当前截面，下方读数对应工艺结束时。']
+ },'减薄进度',8)
+ scene('bgastrain','焊点截面',({span,delta,temp,height},t)=>{
+    const phase=(1-Math.cos(2*Math.PI*t))/2,offset=span*delta*temp*phase/1000
+    const stretch=offset*.8,top=97-height*.04,bottom=107+height*.065
+    const joints=seq(7,i=>{
+       const k=i-3,x=260+55*k,dx=stretch*k/3,m=(top+bottom)/2,c=k===0?teal:Math.abs(k)===3?orange:blue
+       return '<path d="M'+(x-12)+' '+top+' Q'+(x-21+dx/2)+' '+m+' '+(x-12+dx)+' '+bottom+
+         'h24 Q'+(x+21+dx/2)+' '+m+' '+(x+12)+' '+top+'Z" fill="'+(k===0?mint:Math.abs(k)===3?sand:soft)+'" stroke="'+c+'" stroke-width="2"/>'+
+         line('M'+x+' '+top+'l'+dx+' '+(bottom-top),c,1.8)
+    })
+    return [label(260,25,'温升 '+fmt(temp*phase,1)+' K   ·   边缘错位 '+fmt(offset,2)+' μm',blue,18)+
+      rect(53,top-31,414,31,ink,ink,4)+label(260,top-10,'封装体',white,16)+
+      rect(53-stretch,bottom,414+2*stretch,31,mint,teal,4)+label(260,bottom+21,'基板',teal,16)+joints+
+      line('M260 '+(bottom+36)+'V215',teal,2)+label(260,239,'中性点',teal,17)+
+      line('M95 '+(bottom+36)+'V215M425 '+(bottom+36)+'V215',orange,2)+
+      label(95,239,'−'+span+' mm',orange,17)+label(425,239,'+'+span+' mm',orange,17),
+      '以上层封装为参照，横向错位已放大。升温时基板向外伸展，冷却后回到零位。下方读数对应最高温升。']
+ },'升温与冷却',7)
+ scene('interposer','封装截面',({stacks,rate,util},t)=>{
+   const centers=[128,392,49,471]
+   const bumps=x=>seq(5,i=>dot(x+11*i-22,109,3.8,orange))
+   const tsv=x=>seq(2,i=>line('M'+(x+32*i-16)+' 57V103',teal,3))
+   let drawing=rect(12,114,496,50,soft,blue,3)+rect(12,179,496,32,'#d7e3ef',muted,3)+
+     seq(15,i=>dot(36+i*32,171.5,6,orange))+label(260,201,'封装基板',ink,17)+
+     rect(183,54,154,50,ink,ink,4)+label(260,85,'计算芯片',white)+bumps(214)+bumps(306)+
+     seq(2,i=>line('M'+(206+i*108)+' 115V163',muted,3))+
+     label(260,157,'中介层',blue,16)
+   drawing+=seq(stacks,i=>{
+     const x=centers[i],y=i<2?123:134,port=[225,295,236,284][i],d=port-x
+     let s=label(x,39,'HBM '+(i+1),teal,16)+bumps(x)+seq(4,j=>rect(x-34,51+11*j,68,9,mint,teal,2))+
+       rect(x-34,95,68,9,teal)+tsv(x)+line('M'+x+' 105V'+y+'H'+port+'V105',teal,2)
+     const distance=Math.abs(d)+2*(y-105)
+     const count=3+Math.floor(rate/2)
+     return s+seq(count,j=>{
+       const a=((t*rate/2+j/count)%1)*distance
+       const px=a<y-105?x:a<distance-y+105?x+Math.sign(d)*(a-y+105):port
+       return dot(px,Math.min(105+a,y,105+distance-a),3.7,orange)
+     })
+   })
+   drawing+=label(19,240,'有效带宽',ink,16,'start')+gauge(100,228,228,util/100)+label(501,240,fmt(stacks*128*rate*util/100)+' GB/s',teal,18,'end')
+   return [drawing,'绿色叠层为 HBM。橙色光点沿中介层移向计算芯片，移动速度随引脚速率变化。下方色条表示有效带宽占峰值的比例。']
+ },'数据传输',6)
+}
+
+;
+'use strict'
+// SVG drawings share the active lab parameters. The playback cursor is a normalized
+// phase (or a process fraction), never a wall-clock frequency for an actual chip.
+window.makeScenes=({fmt,hz})=>{
+ const blue='#195bd0',ink='#193556',teal='#008577',orange='#c45319',muted='#54708c',soft='#e6effe',mint='#d8f3ec',sand='#ffead4',grey='#e3ebf3',white='#ffffff',violet='#7457c2'
+ const pi=Math.PI,sin=t=>Math.sin(2*pi*t),cos=t=>Math.cos(2*pi*t)
+ const clamp=(n,lo=0,hi=1)=>Math.max(lo,Math.min(n,hi))
+ const seq=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
+ const line=(d,c=ink,w=2.6,attr='')=>`<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round" stroke-linejoin="round" ${attr}/>`
+ const rect=(x,y,w,h,fill=soft,stroke='none',r=0,attr='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${stroke}" stroke-width="1.8" ${attr}/>`
+ const dot=(x,y,r=4,c=ink,stroke='none')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="${stroke}" stroke-width="2"/>`
+ const label=(x,y,str,c=ink,size=19,anchor='middle')=>`<text x="${x}" y="${y}" fill="${c}" text-anchor="${anchor}" font-size="${size}" font-weight="550">${str}</text>`
+ const box=(x,y,w,h,name,bg=soft,c=blue,size=18)=>rect(x,y,w,h,bg,c,7)+label(x+w/2,y+h/2+6,name,c,size)
+ const arrow=(x,y,a,b,c=blue,w=2.4)=>{
+   const t=Math.atan2(b-y,a-x),dx=Math.cos(t),dy=Math.sin(t)
+   return line('M'+x+' '+y+'L'+a+' '+b+'m'+(-9*dx+5*dy)+' '+(-9*dy-5*dx)+'L'+a+' '+b+'l'+(-9*dx-5*dy)+' '+(-9*dy+5*dx),c,w)
+ }
+ const flow=(d,t,c=teal,w=5)=>line(d,c,w,'stroke-dasharray="3 24" stroke-dashoffset="'+(-108*t)+'"')
+ const place=(x,y,content,deg=0)=>`<g transform="translate(${x} ${y}) rotate(${deg})">${content}</g>`
+ const ground=(x,y)=>place(x,y,line('M0 0v7m-13 0h26m-21 6h16m-11 6h6'))
+ const resistor=(x,y,len,deg=0,c=ink)=>place(x,y,line('M0 0h'+(len-54)/2+'l4.5-9 9 18 9-18 9 18 9-18 9 18 4.5-9H'+len,c),deg)
+ const cap=(x,y,len,deg=90,c=ink)=>place(x,y,line('M0 0H'+(len/2-5)+'m0 -17v34m10 -34v34m0 -17H'+len,c),deg)
+ const sw=(x,y,len,closed)=>line('M'+x+' '+y+'l'+(closed?len:len-6)+' '+(closed?0:-22),closed?teal:muted,3.8)+dot(x,y,4,white,ink)+dot(x+len,y,4,white,ink)
+ const op=(x,y,plusTop=false)=>place(x,y,line('M0 -60V60L108 0Z')+label(15,-17,plusTop?'＋':'−',ink,22)+label(15,32,plusTop?'−':'＋',ink,22))
+ const gauge=(x,y,w,v,c=teal)=>rect(x,y,w,12,grey,'none',6)+rect(x,y,w*clamp(v),12,c,'none',6)
+ const frames={}
+ const scene=(ids,title,render,time='播放进度',seconds=6.4)=>{
+  for(const id of ids.split(' '))frames[id]={title,time,seconds,draw:(state,t)=>render(state,t,id)}
+ }
+ const kit={scene,fmt,hz,blue,ink,teal,orange,muted,soft,mint,sand,grey,white,violet,pi,sin,cos,clamp,seq,line,rect,dot,label,box,arrow,flow,place,ground,resistor,cap,sw,op,gauge}
+ for(const make of [window.sceneCircuits,window.sceneMaterials,window.sceneLogic,window.sceneRadio,window.sceneDevices,window.sceneLayout,window.sceneAnalog,window.sceneTest,window.sceneOptics,window.sceneComputer,window.scenePackaging])make(kit)
+ function svg(id,s,t,mini=false){
+   const f=frames[id], [drawing,hint]=f.draw(s,t)
+   return [`<svg viewBox="0 0 520 254" ${mini?'class="mini-chart mini-scene" aria-hidden="true"':'role="img" aria-label="'+f.title+'，'+hint.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'"'}>${drawing}</svg>`,hint]
+ }
+ function attach(el,id,state){
+   const frame=frames[id]
+   if(!frame)return
+   const root=el.querySelector('.ld-graph')
+   root.classList.add('ld-visual')
+   const plotView=document.createElement('div')
+   plotView.className='ld-plotview'
+   plotView.append(...[...root.children].slice(0,4))
+   root.prepend(plotView)
+   plotView.hidden=true
+   root.insertAdjacentHTML('afterbegin',`<div class="ld-views" role="group" aria-label="实验视图">
+    <button type="button" aria-pressed="true" data-view="scene">${frame.title}</button><button type="button" aria-pressed="false" data-view="plot">查看曲线</button>
+    </div><div class="ld-scene"><div class="ld-drawing"></div>
+      <div class="ld-player"${frame.time?'':' hidden'}><button type="button" class="ld-run">播放</button>
+       <label>${frame.time}<input type="range" min="0" max="1000" value="0" aria-label="${frame.time}"></label>
+       <button type="button" class="ld-step">单步</button></div>
+      <p class="ld-caption"></p></div>`)
+   const $=sel=>root.querySelector(sel),screen=$('.ld-scene'),drawing=$('.ld-drawing'),hint=$('.ld-caption')
+   const scrub=$('.ld-player input'),run=$('.ld-run')
+   let t=frame.time ? 0 : .5,playing=false,raf=0,prev=0,stopped=false,visible=true
+   function paint(){
+     if(screen.hidden)return
+     const [picture,caption]=svg(id,state,t)
+     drawing.innerHTML=picture
+     if(hint.textContent!==caption)hint.textContent=caption
+     scrub.value=Math.round(t*1000)
+     scrub.setAttribute('aria-valuetext',frame.time+' '+Math.round(t*100)+'%')
+   }
+   function tick(now){
+     if(!el.isConnected||!screen.isConnected){dispose();return}
+     if(!playing||screen.hidden||!visible||stopped)return
+     if(!prev)prev=now
+     if(now-prev>=50){
+       t=(t+Math.min(120,now-prev)/(1000*frame.seconds))%1
+       prev=now;paint()
+     }
+     raf=requestAnimationFrame(tick)
+   }
+   function schedule(){
+     cancelAnimationFrame(raf);prev=0
+     if(visible&&playing&&!screen.hidden&&!stopped)raf=requestAnimationFrame(tick)
+   }
+   function play(on){
+     playing=on
+     run.textContent=on?'暂停':'播放'
+     run.setAttribute('aria-label',run.textContent+'演示')
+     schedule()
+   }
+   run.onclick=()=>play(!playing)
+   scrub.oninput=()=>{play(false);t=Number(scrub.value)/1000;paint()}
+   $('.ld-step').onclick=()=>{play(false);t=t>.999?0:Math.min(1,Math.round(t*20+1)/20);paint()}
+   for(const btn of root.querySelectorAll('[data-view]'))btn.onclick=()=>{
+     for(const b of root.querySelectorAll('[data-view]'))b.setAttribute('aria-pressed',String(btn===b))
+     screen.hidden=btn.dataset.view!=='scene'
+     plotView.hidden=!screen.hidden
+     schedule();paint()
+   }
+   let observer
+   if(frame.time&&window.IntersectionObserver){
+     observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;schedule()})
+     observer.observe(screen)
+   }
+   function dispose(){stopped=true;observer?.disconnect();cancelAnimationFrame(raf)}
+   function reset(){t=frame.time ? 0 : .5;paint()}
+   play(Boolean(frame.time)&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+   return {paint,reset,dispose}
+ }
+ return {frames,attach,thumb:(id,s)=>svg(id,s,.35,true)[0]}
+}
+
+;
+'use strict'
+window.sceneCircuits=({scene,fmt,hz,blue,ink,teal,orange,muted,soft,mint,sand,grey,white,violet,pi,sin,cos,clamp,seq,line,rect,dot,label,box,arrow,flow,place,ground,resistor,cap,sw,op,gauge})=>{
+ const terminal=(x,y)=>dot(x,y,5,white,blue)
+ const value=(n,unit='V',digits=2)=>fmt(n,digits)+' '+unit
+ const capacitorFill=(x,y,f)=>rect(x,y,38,86,white,blue,6)+rect(x+4,y+82-78*clamp(f),30,78*clamp(f),mint,'none',3)+line('M'+(x+6)+' '+(y+82-78*clamp(f))+'h26',teal,3)
+ scene('rc highpass charging','RC 电路',(s,t,id)=>{
+   const hp=id==='highpass',step=id==='charging',f=10**s.f,wt=2*pi*f*s.r*s.c*1e-6
+   const vi=step?1:sin(t),vc=step?1-Math.exp(-s.t*t):(sin(t)-wt*cos(t))/(1+wt*wt)
+   const vo=hp?vi-vc:vc,current=(vi-vc)/s.r
+   const path='M65 107H296V195'
+   const draw=line('M65 107H105M223 107H458M296 107V128')+
+    (hp?cap(105,107,118,0):resistor(105,107,118))+
+    (hp?resistor(296,128,67,90):cap(296,128,67))+dot(296,107)+ground(296,195)+
+    (Math.abs(current)>.00001?flow(path,(current>0?1:-1)*t,teal,3):'')+terminal(65,107)+terminal(458,107)+
+    label(72,49,'输入',muted)+label(72,76,value(vi),blue)+label(169,80,hp?s.c+' nF':s.r+' kΩ')+
+    label(413,49,'输出',muted)+label(413,76,value(vo),teal)+label(268,168,hp?s.r+' kΩ':s.c+' nF',ink,18,'end')+
+    label(25,160,'电流',muted,18,'start')+label(25,189,value(1000*current,'µA',1),blue,18,'start')+
+    label(425,146,'电容电压',muted)+label(425,174,value(vc),teal)+gauge(370,191,110,(vc+1)/2)+line('M425 187v20',ink,1.8)
+   return [draw,step?'从 0 V 开始充电，当前时刻 '+value(t*s.t*s.r*s.c,'µs')+'。播放至末端可与下方读数对照。':
+    '以 1 V 峰值慢放一个周期。'+(hp?'输出取电阻两端。':'输出取电容两端。')+'截止频率 '+hz(1e6/(2*pi*s.r*s.c))+'。']
+ },'归一化时间')
+ scene('invert drive','反相放大器',(s,t,id)=>{
+   const basic=id==='invert',vi=(basic?s.a:.5)*sin(t),gain=basic?s.rf/10:s.gain,rail=basic?s.rail:Math.min(3,s.ilim*s.r/1000)
+   const vo=clamp(-vi*gain,-rail,rail),clip=Math.abs(vi*gain)>rail,feedback=basic?s.rf+' kΩ':gain+' × R入'
+   const draw=line('M42 126H83M161 126H245M197 126V48H259M355 48H393V150M353 150H464M245 174H203V199')+
+    resistor(83,126,78)+resistor(259,48,96)+op(245,150)+ground(203,199)+dot(197,126)+dot(393,150)+
+    label(122,100,basic?'10 kΩ':'R入')+label(307,28,feedback)+terminal(42,126)+terminal(464,150)+
+    label(66,162,value(vi),blue)+label(443,116,value(vo),clip?orange:teal)+
+    (basic?box(367,188,126,39,clip?'输出削顶':'线性区',clip?sand:mint,clip?orange:teal):
+     dot(441,150)+resistor(441,150,62,90)+ground(441,212)+label(421,191,s.r+' Ω',ink,17,'end'))+
+    gauge(26,201,125,(vi/(basic?s.a:.5)+1)/2)+line('M88 197v20',ink,1.5)
+   return [draw,'输入与输出反相。当前理想输出 '+value(-vi*gain)+'，'+(clip?'已达到'+(basic?'电压':'负载或电压')+'限制。':'仍在允许的摆幅内。')]
+ },'信号相位')
+ scene('gbw','同相放大器',({gbw,gain,f},t)=>{
+   const k=10**f*gain/(gbw*1e6),a=gain/Math.hypot(1,k),vi=.01*sin(t),vo=.01*a*sin(t-Math.atan(k)/(2*pi))
+   return [op(220,143)+line('M55 167H220M220 119H176V38H244M330 38H382V143M328 143H468')+
+    (gain>1?resistor(244,38,86)+resistor(176,119,76,90)+ground(176,195)+dot(176,119)+label(287,21,(gain-1)+' kΩ')+label(142,168,'1 kΩ',ink,18,'end'):line('M244 38h86'))+
+    terminal(55,167)+terminal(468,143)+dot(382,143)+label(70,132,value(vi*1000,'mV'),blue)+label(439,111,value(vo*1000,'mV',1),teal)+
+    label(356,222,'相位滞后 '+fmt(Math.atan(k)*180/pi,1)+'°',teal),
+    '输入峰值 10 mV。'+(gain===1?'直接负反馈构成跟随器。':'用 1 kΩ 对地电阻设定低频增益。')+'增益与相位按单极点模型计算。']
+ },'信号相位')
+ scene('tia','光电读出',({i,r,dark},t)=>{
+   const v=2.5-(i+dark)*r/1000
+   return [op(243,145)+line('M84 121H243M191 121V40H245M341 40H390V145M351 145H467M243 169H182M84 121V139M84 193V208')+
+     ground(84,208)+dot(191,121)+dot(390,145)+resistor(245,40,96)+terminal(467,145)+terminal(182,169)+
+     dot(84,166,27,white,ink)+arrow(84,181,84,151,teal,3)+label(293,22,r+' kΩ')+
+     label(424,114,value(Math.max(.1,v)),v<=.1?orange:teal)+label(179,197,'2.5 V',blue)+label(38,94,fmt(i+dark)+' µA',teal,19,'start')+
+     seq(3,j=>arrow(12+14*j,132,34+14*j,153,i?orange:grey,2+i/24))+
+     (i+dark?flow('M84 139V121H191V40H390V145',t,teal,3):'')+
+     box(284,186,208,42,v<=.1?'触及输出下限':'未限幅',v<=.1?sand:mint,v<=.1?orange:teal),
+    '光电二极管用等效电流源表示。光电流与暗电流一起流过反馈电阻，电流增大，输出降低。']
+ },'电流方向')
+ scene('sallen','有源滤波器',({r,cf,cg})=>{
+   const q=.5*Math.sqrt(cf/cg)
+   return [op(338,130,true)+line('M20 106H46M126 106H170M170 106H196M276 106H338M149 106V38H241M319 38H461V130M446 130H495M338 154H321V201H461V130M297 106V120')+
+    resistor(46,106,80)+resistor(196,106,80)+cap(241,38,78,0)+cap(297,120,67)+ground(297,187)+terminal(20,106)+terminal(495,130)+dot(149,106)+dot(297,106)+dot(461,130)+
+    label(86,82,r+' kΩ')+label(236,82,r+' kΩ')+label(280,20,'C₁ '+cf+' nF',blue,18)+label(265,161,'C₂ '+cg+' nF',teal,18,'end')+
+    box(25,186,151,42,'Q = '+fmt(q,3),q>1?sand:mint,q>1?orange:teal),
+    '上方电容把输出接回两个电阻的中点。增大 C₁ / C₂ 会提高 Q，理想跟随器不改变直流增益。']
+ },'')
+ scene('rlc rfvna','谐振回路',(s,t,id)=>{
+   const vna=id==='rfvna',l=vna?1:s.l,c=vna?1e6/(4*pi*pi*s.f0*s.f0):s.c
+   const current=sin(t),r=s.r
+   return [terminal(30,124)+terminal(490,124)+line('M35 124H72M164 124H203M299 124H341M421 124H485')+
+    resistor(72,124,92)+line('M203 124'+('a12 15 0 0 1 24 0').repeat(4))+cap(341,124,80,0)+
+    label(118,84,r+' Ω')+label(251,84,l+' µH')+label(382,84,fmt(c,2)+(vna?' pF':' nF'))+
+    label(27,160,vna?'端口 1':'输入',blue,17,'start')+label(494,160,vna?'端口 2':'输出',teal,17,'end')+
+    label(260,35,'串联谐振  '+(vna?s.f0+' MHz':hz(1e6/(2*pi*Math.sqrt(l*s.c*.001)))),blue,20)+
+    arrow(260-86*current,194,260+86*current,194,teal,3)+label(260,230,'交流电流方向',muted,17),
+    vna?'两端口均以 50 Ω 为参考。改变谐振频率时按 1 µH 反算电容，当前测量频率 '+s.f+' MHz。':'按谐振点慢放一周期，箭头只表示交流方向。谐振时电感与电容的电抗互相抵消。']
+ },'信号相位')
+ scene('probe pullup','节点负载',(s,t,id)=>{
+   const pull=id==='pullup',c=pull?s.c:s.c+s.p,tau=s.r*c,volt=pull?s.v:1
+   const v=volt*(1-Math.exp(-5*t))
+   return [line('M47 97H86M185 97H445M252 97V118')+resistor(86,97,99)+cap(252,118,68)+ground(252,186)+dot(252,97)+terminal(47,97)+terminal(445,97)+
+     label(135,67,s.r+' kΩ')+label(222,159,s.c+' pF',ink,18,'end')+label(45,133,volt+' V',blue)+
+     label(419,65,value(v,'V',3),teal)+
+     (pull?dot(364,97)+line('M364 97v27M364 181v7')+place(364,124,sw(0,0,57,false),90)+ground(364,188)+label(451,158,'已释放',muted,18):
+      dot(381,97)+line('M381 97V118')+cap(381,118,68,90,orange)+ground(381,186)+label(406,159,s.p+' pF',orange,18,'start')+label(381,237,'探头',orange))+
+     label(113,233,'t = '+fmt(5*t*tau)+' ns',muted,17)+gauge(228,24,235,v/volt),
+    pull?'开漏管断开后，上拉电阻给总线电容充电。慢放窗口为 5 RC。':'以 1 V 阶跃为例。探头电容与原节点并联，时间常数增至 '+tau.toFixed(1)+' ns。']
+ },'充电过程')
+ scene('track muxsettle ktc','采样开关',(s,t,id)=>{
+   const noise=id==='ktc',mux=id==='muxsettle',c=noise?10**s.logc/1000:2,r=s.r||1,end=mux?s.t:s.time
+   const phase=clamp(t/.7),on=t<.7,v=noise?0:Math.exp(-phase*end/(r*.002))
+   const text=noise?value(Math.sqrt(1.380649e-23*s.temp/(c*1e-12))*1e6,'µV'):mux?value(v*s.last,'V',4):fmt((1-v)*100,3)+'%'
+   return [line('M39 102H68M153 102H202M261 102H454M323 102V120')+resistor(68,102,85)+sw(202,102,59,on)+dot(323,102)+terminal(39,102)+terminal(454,102)+
+     cap(323,120,70)+ground(323,190)+label(110,69,noise?'开关电阻':s.r+' Ω')+label(232,55,on?'跟踪':'保持',on?teal:orange)+
+     label(295,163,fmt(c,2)+' pF',ink,19,'end')+label(416,71,text,blue)+label(49,144,mux?'0 V':noise?'热噪声':'满量程',muted)+
+     capacitorFill(408,137,noise?clamp(Math.log10(1+c)/2):mux?v*s.last/2:1-v)+
+     label(23,229,noise?'充分建立  ·  '+s.temp+' K':'t = '+fmt(phase*end)+' ns',muted,18,'start'),
+    noise?'上方读数为保持电容上的均方根噪声，色条表示电容相对大小。':mux?'从上个通道切到零输入，断开后保持残留电压。':'前 70% 的演示时间用于跟踪，断开后电容保持电压。上方为满量程百分比。']
+ },'采样过程')
+ scene('sc','开关电容',({cs,fs},t)=>{
+   const charge=t<.48,share=t>=.52&&t<.98,vo=cs/(cs+10)
+   return [line('M39 86H115M175 86H291M351 86H479M230 86V119M399 86V119')+sw(115,86,60,charge)+sw(291,86,60,share)+dot(230,86)+dot(399,86)+terminal(39,86)+terminal(479,86)+
+    cap(230,119,64)+cap(399,119,64)+ground(230,183)+ground(399,183)+label(145,42,'φ₁',charge?teal:muted)+label(321,42,'φ₂',share?teal:muted)+
+    label(40,123,'1 V',blue)+label(198,159,cs+' pF',ink,18,'end')+label(368,159,'10 pF',ink,18,'end')+label(444,53,value(t<.52?0:vo,'V',3),teal)+
+    (charge?arrow(135,116,200,116,teal):share?arrow(258,116,360,116,teal):'')+
+    label(260,236,(charge?'充电':share?'电荷共享':'两相断开')+'   ·   周期 '+fmt(1000/fs)+' ns',blue),
+    '慢放首个周期。两开关分时导通，右侧 10 pF 电容从 0 V 开始，箭头表示电荷转移方向。']
+ },'时钟相位')
+ scene('shunt','电流采样',({r,i,off},t)=>{
+   const v=r*i
+   return [line('M44 145H195M321 145H476M167 145V60H235M347 145V60H285')+resistor(195,145,126)+terminal(44,145)+terminal(476,145)+dot(167,145)+dot(347,145)+
+    dot(260,60,25,white,teal)+label(260,67,'V',teal,21)+label(211,49,'+',teal)+label(305,49,'−',teal)+
+    label(260,115,r+' mΩ')+label(414,66,value(v+off/1000,'mV',3),teal)+label(92,117,i+' A',blue)+
+    arrow(52,174,134,174,blue)+flow('M53 145H167M347 145H467',t,blue,3)+gauge(149,199,222,Math.sqrt(i*i*r/1250),orange)+
+    label(260,239,'电阻耗散 '+value(i*i*r,'mW'),orange),
+    '独立引出两根检测线。电压表包含 '+off+' µV 输入失调，橙色条随分流器发热增加。']
+ },'电流方向')
+ scene('buck','开关电源',({c,r,f},t)=>{
+   const on=t<.5,current=.5-2*Math.abs(t-.5),q=t%.5
+   const vc=(on?1:-1)*1e6*(q*q-.5*q)/(f*c),v=vc+current*r
+   const d=line('M34 79H84M144 79H219M315 79H471M179 79V112M179 173V207M351 79V94M351 198V207M450 79V110M450 178V207M51 207H465')+
+    terminal(34,79)+sw(84,79,60,on)+place(179,112,sw(0,0,61,!on),90)+dot(179,79)+dot(351,79)+dot(450,79)+ground(268,207)+
+    line('M219 79'+('a12 14 0 0 1 24 0').repeat(4))+resistor(351,94,57,90)+cap(351,151,47)+resistor(450,110,68,90)+
+    label(35,51,'Vin',blue)+label(114,37,'上管',on?teal:muted)+label(122,147,'下管',!on?teal:muted)+label(267,39,'电感 L')+
+    label(328,121,r+' mΩ',ink,17,'end')+label(328,181,c+' µF',ink,17,'end')+label(451,238,'负载')+label(424,51,value(v,'mV'),teal)+
+    flow((on?'M34 79H179':'M179 207V79')+'H219'+('a12 14 0 0 1 24 0').repeat(4)+'H450V207H179',t,teal,4)+
+    (Math.abs(current)>.005?arrow(395,current>0?112:186,395,current>0?186:112,orange):'')+
+    label(22,239,'t = '+fmt(t*1000/f,3)+' µs',blue,17,'start')
+   return [d,(on?'上管导通，电感电流上升。':'下管续流，电感电流下降。')+'橙色箭头表示电容支路电流 '+value(current,'A')+'，输出只标交流纹波。']
+ },'开关周期',7.5)
+}
+
+;
+'use strict'
+window.sceneDevices=({scene,fmt,hz,blue,ink,teal,orange,muted,soft,mint,sand,grey,white,violet,pi,sin,cos,clamp,seq,line,rect,dot,label,box,arrow,flow,place,ground,resistor,cap,sw,op,gauge})=>{
+ scene('mos gm','沟道截面',(s,t,id)=>{
+   const u=+(s.vg-s.vt).toFixed(3),v=id==='mos'?s.vd:1.5,b=s.beta||1,sat=u>0&&v>=u
+   const i=u<=0?0:1000*b*(sat?u*u/2:v*(u-.5*v)),th=clamp(25*u,0,36)
+   const end=sat?372-25*clamp((v-u)/1.4):372
+   const region=u<=0?'截止区':v===u?'饱和边界':sat?'饱和区':'线性区'
+   const draw=rect(26,121,468,94,'#e1e9fa',blue,3)+rect(55,121,93,49,'#98d7e8',teal,5)+rect(372,121,93,49,'#98d7e8',teal,5)+
+    rect(132,106,256,15,sand,orange)+rect(132,79,256,27,'#bdd6ff',blue)+
+    line('M100 121V63M418 121V63M260 79V44')+
+    label(102,40,'S · 0 V',ink)+label(414,40,'D · '+v+' V',ink)+label(260,28,'G · '+s.vg+' V',blue)+
+    label(102,154,'n⁺')+label(418,154,'n⁺')+label(260,201,'p 型衬底',muted)+
+    (u>0?'<path d="M148 121H'+end+'v'+(th*clamp(1-v/u))+'L148 '+(121+th)+'Z" fill="'+teal+'" opacity=".65"/>':'')+
+    (i>0?seq(6,j=>dot(132+254*((j/6+t)%1),124+th*.35*(1-((j/6+t)%1)),3.6,blue)):'')+
+    label(260,241,region+'   ·   漏电流 '+fmt(i,2)+' µA',teal)
+   return [draw,u<=0?'栅压未超过阈值，平方律模型中没有反型沟道。':v===0?'已有反型沟道，但源漏等电位，净电流为零。':(sat?'漏端发生夹断，电流仍可流过。':'提高漏压，漏端反型电荷减少。')+'蓝点示意电子从源端向漏端运动，截面未按比例。']
+ },'载流子运动')
+ scene('junction','PN 结截面',({n,vr,a})=>{
+   const nd=10**n,na=1e17,vt=1.380649e-23*300/1.602176634e-19
+   const w=1e4*Math.sqrt(2*11.7*8.8541878128e-14/1.602176634e-19*(1/na+1/nd)*(vt*Math.log(na*nd/1e20)+vr))
+   const half=30+80*clamp(w/2.75),left=260-2*half*nd/(na+nd),right=260+2*half*na/(nd+na),height=60+60*Math.sqrt(a/1000)
+   return [rect(24,70,236,height,sand,orange)+rect(260,70,236,height,soft,blue)+
+    rect(left,70,right-left,height,white,muted,0,'stroke-dasharray="4 4"')+line('M260 70v'+height,muted,1,'stroke-dasharray="4 5"')+
+    label(79,48,'P  ·  −',orange)+label(441,48,'N  ·  ＋',blue)+label(260,30,'反偏 '+vr+' V')+
+    seq(3,i=>(260-left>=14?label((left+260)/2,70+height*(i+.65)/3,'−',orange,16):'')+label((right+260)/2,70+height*(i+.65)/3,'＋',blue,16))+
+    arrow(right,58,left,58,teal)+label(260,229,'耗尽宽度 '+fmt(w,3)+' µm',teal),
+    '箭头是内建电场方向。反偏增大时耗尽层变宽，低掺杂侧占比更大。宽度采用压缩比例，正负号为固定离子。']
+ },'')
+ scene('diode','载流子注入',({v,n,is},t)=>{
+   const current=is*Math.expm1(v/(.025852*n)),density=3+Math.floor(Math.log10(1+current))
+   const draw=rect(34,75,226,113,sand,orange,5)+rect(260,75,226,113,soft,blue,5)+rect(245,75,30,113,white,muted)+
+    label(96,56,'P 端 ＋',orange)+label(424,56,'N 端 −',blue)+label(260,32,v+' V')+
+    seq(density,j=>{
+     const x=75+370*((t+j/density)%1)
+     return dot(x,105,6,white,orange)+dot(520-x,155,5,blue)
+    })+
+    arrow(178,124,342,124,orange)+arrow(342,141,178,141,blue)+label(130,223,'空穴 →',orange)+label(390,223,'← 电子',blue)
+   return [draw,'正偏注入示意。点数按对数压缩，表示电流强弱，不表示真实浓度或速度。正向电流约 '+current.toExponential(2)+' pA。']
+ },'载流子运动')
+ scene('moscv','MOS 电容截面',({vg,tox,wd})=>{
+   const mode=vg<-.5?'积累':vg<.7?'耗尽':'反型',depth=wd*Math.sqrt(clamp((vg+.5)/1.2)),h=tox*1.65
+   return [rect(45,99,308,130,soft,blue)+rect(45,99-h,308,h,sand,orange)+rect(45,73-h,308,26,'#b3cbee',blue)+line('M199 18V'+(73-h))+
+    label(216,25,vg+' V',ink,18,'start')+label(199,93-h,'金属栅',ink,17)+
+    (depth?rect(46,100,306,depth*.29,'#e8defc')+seq(10,i=>label(66+29*i,109+depth*.21,'−',violet,18)):'')+
+    (mode==='积累'?seq(14,i=>dot(62+i*21,114,5,white,orange)):mode==='反型'?seq(16,i=>dot(59+i*18.6,105,4,blue)):'')+
+    label(196,216,'p 型硅',ink)+label(430,79,'氧化层',orange)+label(430,103,tox+' nm',orange)+label(428,164,'耗尽深度',muted,17)+label(428,190,fmt(depth,1)+' nm',violet),
+    mode+'区。空心圆表示空穴，蓝点表示反型电子，紫色表示耗尽区。氧化层厚度已放大。']
+ },'')
+ scene('swing','弱反型导电',({drop,temp,n},t)=>{
+   const s=n*temp*8.617333262e-5*1000*Math.log(10),dec=drop/s,ratio=10**(-dec)
+   return [rect(29,109,462,94,soft,blue)+rect(49,109,80,54,mint,teal)+rect(391,109,80,54,mint,teal)+
+    rect(124,92,272,17,sand,orange)+rect(124,62,272,30,grey,ink)+label(260,84,'栅压降低 '+drop+' mV')+
+    label(90,143,'源')+label(431,143,'漏')+label(260,189,'温度 '+temp+' K',muted)+
+    seq(Math.ceil(24*Math.sqrt(ratio)),i=>dot(133+254*((i*.618+t)%1),119+(i%3)*8,3,blue))+
+    label(260,30,'亚阈值摆幅 '+fmt(s,1)+' mV/dec',teal)+label(260,235,'电流降低约 '+fmt(dec,2)+' 个数量级',blue),
+    '稀疏蓝点表示弱反型下的电子扩散。粒子数量只示意变化趋势，绝对漏电取决于参考电流。']
+ },'扩散方向')
+ scene('pixel','像素曝光',({i,c,t},fraction)=>{
+   const v=clamp(i*t*fraction/c),electrons=c*v/1.602176634*1e4
+   return [rect(56,158,292,55,soft,blue)+rect(117,158,172,32,'#87cfed',teal)+
+     line('M100 69Q200 3 300 69H100',blue,3)+seq(3,j=>arrow(126+74*j,18,126+74*j,49,orange)+arrow(126+74*j,76,165+35*j,150,orange,2))+
+     seq(Math.floor(25*v),i=>dot(130+i%13*12,166+Math.floor(i/13)*14,4,blue))+
+     label(200,240,'光敏区',muted)+rect(388,46,74,144,white,teal,8)+rect(394,184-132*v,62,132*v,v===1?sand:mint)+
+     label(425,27,v===1?'已饱和':'电压摆幅',v===1?orange:teal)+label(425,223,fmt(v,3)+' V',teal),
+     '曝光 '+fmt(t*fraction,2)+' ms。累计约 '+Math.round(electrons)+' 个电子。电压达到 1 V 后读出饱和。']
+ },'曝光进度')
+ scene('solar','光伏转换',({v,j,n},t)=>{
+   const net=j-1e-6*Math.expm1(v/(.02585*n)),i=Math.max(0,net)
+   return [rect(55,126,230,31,mint,teal)+rect(55,157,230,44,soft,blue)+label(168,149,'n 型层',teal,17)+label(168,187,'p 型层',blue,17)+
+    seq(5,k=>arrow(98+42*k,35,76+42*k,104,orange,j/10+1))+
+    line('M280 126V76H414V101M414 177V221H168V201')+line('M414 101v11M414 166v11')+dot(414,139,27,white,ink)+label(414,135,'−',ink,18)+label(414,158,'＋',ink,18)+
+    (i?flow('M168 201V221H414V177M414 101V76H280V126',t,teal,4):'')+
+    label(426,44,net<0?'无对外供电':fmt(i,2)+' mA',teal)+label(374,149,v+' V',ink,18,'end')+label(168,24,'光生电流 '+j+' mA',orange,17),
+    net<0?'设定电压超过开路电压，需外部偏置，此时电池吸收电流，输出功率按零显示。':'光伏端口在设定电压下输出 '+fmt(i*v,3)+' mW。绿点表示对外供电的常规电流方向。']
+ },'输出电流')
+ scene('mismatch','匹配对版图',({a,av,lim})=>{
+   const w=Math.sqrt(a/8)*130,sd=av/Math.sqrt(a)
+   return [seq(2,i=>{
+     const x=140+240*i
+     return rect(x-w*.69,116-w/2,w*1.38,w,mint,teal)+rect(x-w*.39,105-w/2,w*.78,w+22,sand,orange)+
+       dot(x-w*.54,116,3,teal)+dot(x+w*.54,116,3,teal)+label(x,32,'M'+(i+1)+' · '+a+' µm²')
+    })+label(260,233,'配对标准差 '+fmt(sd,2)+' mV   ·   容差 ±'+lim+' mV',blue),
+    '两管等比例放大。橙色代表栅，绿色代表有源区，图中尺寸只说明面积变化，不对应具体工艺规则。']
+ },'')
+ scene('afm','探针扫描',({r,w,h},t)=>{
+   const scale=1.85,R=r*scale,H=h*scale,W=w*scale,x=110+300*t
+   const span=Math.max(0,Math.abs(x-260)-W/2),top=span>R?0:Math.max(0,H+Math.sqrt(R*R-span*span)-R)
+   const y=216-top-R
+   return [rect(18,216,484,20,grey,muted)+rect(260-W/2,216-H,W,H,mint,teal)+
+    line('M'+x+' 0V'+y,muted,4)+dot(x,y,R,'#e6f0ff',blue)+dot(x,y,4,blue)+line('M'+x+' '+y+'v'+R,blue,1.8,'stroke-dasharray="5 4"')+
+    dot(x,216-top,3.8,orange)+label(x>260?24:496,44,'R = '+r+' nm',ink,19,x>260?'start':'end'),
+    '针尖最低点的读数为 '+fmt(top/scale,2)+' nm。球面先接触凸台侧缘，读数会早于实际边缘抬升。']
+ },'探针位置',8)
+ scene('fourprobe','四探针接线',({rs,i,offset},t)=>{
+   const sign=t<.5?1:-1,v=sign*i*rs*Math.log(2)/pi+offset
+   return [rect(26,175,468,30,'#ebc792',orange)+rect(26,205,468,26,grey,muted)+
+    seq(4,k=>{const x=80+k*120;return line('M'+x+' 115v44l-6-4 6 19 6-19-6 4',ink,3)+dot(x,175,4,teal)})+
+    line('M80 115V34H236M284 34H440V115M200 115V96H236M284 96H320V115')+dot(260,34,24,white,blue)+dot(260,96,24,white,teal)+label(260,103,'V',teal)+
+    arrow(260+14*sign,34,260-14*sign,34,blue)+flow('M80 190H440',sign*t,teal,4)+
+    label(99,95,sign===1?'正向':'反向',blue,18,'start')+label(260,150,fmt(v,3)+' mV',teal),
+    '外针通入 '+i+' mA，内针测电压。换向时膜上压降反号，'+offset+' mV 仪器偏置保留。']
+ },'换向周期')
+ scene('bragg','晶面衍射',({d,lambda,width},t)=>{
+   const angle=Math.asin(lambda/(2*d)),gap=d*180,dy=184*Math.tan(angle)
+   const ray=k=>{const y=144+k*gap
+     return line('M76 '+(y-dy)+'L260 '+y+'L444 '+(y-dy),k?teal:blue,2.4)+
+     seq(4,j=>{const x=76+368*((t+j/4)%1);return dot(x,y-Math.abs(x-260)*Math.tan(angle),4,k?teal:blue)})}
+   return [seq(2,k=>seq(16,j=>dot(35+30*j,144+k*gap,5,grey,muted)))+ray(0)+ray(1)+
+     label(260,36,'θ = '+fmt(angle*180/pi)+'°',blue)+label(260,237,'d = '+d+' nm    ·    峰宽 '+width+'°',ink,18),
+    '按一阶布拉格条件画出两束平行射线，路程差为 '+lambda+' nm。峰宽改变衍射线形，不改变中心角。']
+ },'传播方向')
+ scene('film','薄膜干涉',({n,thick,lambda},t)=>{
+   const h=thick*.244,phase=2*n*thick/lambda
+   return [rect(44,100,432,h,'#a2dddf',teal)+rect(44,100+h,432,32,grey,muted)+
+    arrow(136,16,136,99,blue,3)+arrow(166,99,166,19,orange)+line('M194 100V'+(100+h)+'H222V100',teal,2.8)+arrow(222,100,222,19,teal)+
+    label(374,122+h,'衬底',muted,17)+label(336,56,'往返光程',ink,18)+label(336,84,fmt(2*n*thick,1)+' nm',blue)+
+    dot(166,94-70*t,5,orange)+dot(222,94-70*((t-phase%1+1)%1),5,teal),
+    '法向入射，反射光路横向错开绘制。两束主要反射光的传播相位差为 '+fmt(phase,2)+' 周期，数值计算包含多次反射。']
+ },'光波相位')
+ scene('pixelsize','采样网格',({w,dx,phase})=>{
+   const x0=80,scale=3,a=dx*phase/100
+   return [rect(20,162,480,48,grey,muted)+rect(x0,105,w*scale,57,mint,teal)+label(260,35,'凸台宽度 '+w+' nm')+
+    seq(1+Math.ceil(160/dx),j=>{const x=(j-Math.ceil(20/dx))*dx+a
+      if(x< -20||x>140)return ''
+      const hit=x>=0&&x<w,X=x0+x*scale
+      return line('M'+X+' 67V'+(hit?105:162),hit?blue:muted,1.1,'stroke-dasharray="3 5"')+dot(X,hit?105:162,3,hit?blue:orange)
+    })+label(260,239,'步距 '+dx+' nm    ·    平移 '+fmt(a,2)+' nm',blue),
+    '蓝点落在凸台顶面，橙点落在基底。网格平移后，两端是否跨过采样点会改变估计宽度。']
+ },'')
+}
+
+;
+'use strict'
+window.sceneTest=({scene,fmt,clamp,seq,line,rect,dot,label,box,arrow,flow,place,ground,resistor,cap,sw,op,gauge,blue,teal,ink,muted,white,orange,grey,mint,sand,soft})=>{
+ scene('bridge','差分读出',({d,cm,gain})=>{
+   const a=cm+d/2000,b=cm-d/2000,v=1.65+gain*(d+cm)/1000,vo=clamp(v,.1,3.2)
+   return [label(89,52,'电桥两输出端',muted,19)+
+    line('M54 102H220M54 168H220M358 135H469M289 185V212')+
+    dot(54,102,5,white,teal)+dot(54,168,5,white,orange)+dot(469,135,5,white,blue)+
+    rect(220,82,138,103,soft,blue,8)+label(237,110,'＋',teal,21)+label(237,175,'−',orange,21)+label(291,140,'G = '+gain,blue)+label(289,237,'基准 1.65 V')+
+    label(112,91,fmt(a,4)+' V',teal)+label(112,196,fmt(b,4)+' V',orange)+label(428,114,fmt(vo,4)+' V',blue)+
+    box(379,162,112,38,v===vo?'未限幅':'输出限幅',v===vo?mint:sand,v===vo?teal:orange),
+    'A、B 两端一起移动会改变共模电压。此处按 60 dB 共模抑制比估计，输出范围为 0.1 至 3.2 V。']
+ },'')
+ scene('rise','示波器读数',({bw,tr},t)=>{
+   const inst=340/bw,both=Math.hypot(inst,tr),width=380*both/28
+   const x=70+380*t
+   const lane=(time,y,col,title)=>rect(70,y,380,25,grey,'none',4)+rect(260-190*time/28,y,380*time/28,25,col,'none',4)+
+    label(70,y-10,title,ink,18,'start')+label(450,y-10,fmt(time,2)+' ns',col,18,'end')
+   return [lane(tr,51,blue,'真实边沿')+lane(inst,123,orange,'仪器响应')+lane(both,195,teal,'显示边沿')+
+    line('M'+x+' 41V225',ink,2,'stroke-dasharray="4 5"')+dot(x,208,4,Math.abs(x-260)<width/2?white:ink),
+    '三条色带按相同比例标出 10% 至 90% 上升时间。游标相对中点 '+fmt(28*(t-.5),1)+' ns。']
+ },'时间游标')
+ scene('eye','判决窗口',({rise,jitter,phase})=>{
+   const x=52+416*phase,h=clamp(.5+(Math.min(phase,1-phase)-jitter)/rise)
+   const edge=u=>150-112*clamp((Math.min(u,1-u)-jitter)/rise,0,.5)
+   const y=150-112*(h-.5)
+   const window=seq(209,k=>{const a=edge(k/208);return a<150?rect(52+2*k,a,2.1,300-2*a,mint):''})
+   return [rect(52,80,418,140,grey,muted)+window+line('M52 150H470',muted,1.8,'stroke-dasharray="5 6"')+line('M'+x+' 68V225',blue,2)+
+    dot(x,y,5,teal)+dot(x,300-y,5,orange)+label(260,34,h>.5?'采样电平可分辨':'包络重叠',h>.5?teal:orange,21)+
+    label(260,60,'采样位置 '+fmt(phase)+' UI',muted,18)+label(52,244,'0')+label(463,244,'1 UI'),
+    '浅绿色为两种电平之间的开放区域，蓝线为采样时刻。竖直方向到中线的距离表示判决余量。']
+ },'')
+ scene('repeat','误差分解',({n,bias,sd},t)=>{
+   const k=Math.min(n,1+Math.floor(n*t)),e=sd/Math.sqrt(k),rmse=Math.hypot(e,bias)
+   return [label(260,30,'已平均 '+k+' / '+n+' 次',blue)+rect(49,60,182,154,white,muted,8)+
+    seq(n,j=>dot(63+j%9*19.4,74+Math.floor(j/9)*18,6,j<k?blue:grey))+
+    seq(3,j=>label(263,75+j*58,['随机','固定','合计'][j]+'  '+fmt([e,bias,rmse][j])+' mV',ink,18,'start')+gauge(263,87+58*j,208,[e,bias,rmse][j]/10,[teal,orange,blue][j])),
+    '每个圆点代表一次采样。随机标准误差随次数增加而减小，固定偏差仍然存在。下方读数按选定的总次数计算。']
+ },'平均进度')
+ scene('rare','统计检验',({n,conf,target})=>{
+   const threshold=Math.log1p(-conf/100)/Math.log1p(-(10**(-target))),r=Math.log10(threshold),x=z=>50+(z-2)*52
+   return [label(260,40,'零错码时的最少样本数',ink,20)+label(260,77,Math.ceil(threshold),blue,28)+
+    rect(50,130,416,16,grey,'none',5)+rect(50,130,x(n)-50,16,teal,'none',5)+dot(x(n),138,7,teal,white)+
+    line('M'+x(r)+' 110v48',orange,3)+seq(5,j=>label(x(2+2*j),181,'10^'+(2+2*j),muted,17))+
+    label(260,226,n>=r?'样本数已达到要求':'当前样本不足',n>=r?teal:orange,19),
+    '横向每增加一格，样本数增加两个数量级。绿色标记当前样本量，橙线是给定置信水平下的门槛。']
+ },'')
+}
+
+;
+'use strict'
+window.sceneLogic=({scene,fmt,hz,blue,ink,teal,orange,muted,soft,mint,sand,grey,white,violet,pi,sin,cos,clamp,seq,line,rect,dot,label,box,arrow,flow,place,ground,resistor,cap,sw,op,gauge})=>{
+ const bits=(a,n)=>a.toString(2).padStart(n,'0')
+ const at=(t,n)=>Math.min(n-1,Math.floor(t*n))
+ const color=b=>b?teal:muted
+ const lamp=(x,y,b)=>dot(x,y,16,b?teal:white,color(b))+label(x,y+7,b,b?white:ink,20)
+ const pin=(x,y,name,b)=>label(x-25,y+6,name,ink,20,'end')+lamp(x,y,b)
+ const strip=(n,draw)=>seq(n,i=>draw(20+i*480/n,480/n,i))
+ const cell=(x,y,w,b,sel=false,txt=b)=>rect(x+2,y,w-4,32,b?mint:grey,sel?orange:'none',5)+label(x+w/2,y+22,txt,b?teal:ink,18)
+ const mod=(a,m)=>(a%m+m)%m
+ scene('logic','逻辑门与延时',({gate,shift,delay},t)=>{
+   const now=t*16,A=x=>+(mod(x-1,8)<4),B=x=>A(x-shift),a=A(now),b=B(now)
+   const f=(a,b)=>[a&b,a|b,a^b,1-(a&b)][gate],raw=f(a,b),out=f(A(now-delay),B(now-delay))
+   const curved=gate===1||gate===2
+   const body=curved?'M146 42Q226 42 264 100Q226 158 146 158Q190 100 146 42Z':'M146 42H206A58 58 0 0 1 206 158H146Z'
+   const end=curved?163.6:146
+   let d=line('M84 74H'+end,color(a),4)+line('M84 126H'+end,color(b),4)+pin(68,74,'A',a)+pin(68,126,'B',b)
+   d+=line(body,ink,3)+(gate===2?line('M132 42Q176 100 132 158'):gate===3?dot(272,100,8,white,ink):'')
+   d+=label(207,106,['AND','OR','XOR','AND'][gate])+line('M'+(gate===3?280:264)+' 100H323',color(raw),4)+box(323,77,93,46,fmt(delay)+' ns')+line('M416 100H458',color(out),4)+lamp(474,100,out)+label(474,66,'Y')
+   d+=label(260,189,'真值表  AB → F',muted,18)+strip(4,(x,w,i)=>cell(x,202,w,f(i>>1,i&1),i===2*a+b,bits(i,2)+' → '+f(i>>1,i&1)))
+   return [d,'在 '+fmt(now)+' ns，当前门值 F = '+raw+'。经传输延时，输出 Y = '+out+'。']
+ },'时间慢放')
+ scene('dgmux','四路逐位选通',({a,b,s})=>{
+   const y=(a&~s)|(b&s)
+   const d=strip(4,(x,w,i)=>{
+     const bit=v=>(v>>(3-i))&1,k=bit(s),c=k?teal:blue
+     return place(x+60,0,label(0,23,'第 '+(3-i)+' 位',muted,18)+label(-25,51,'A',blue)+label(25,51,'B',teal)
+       +line('M-25 91V105M25 91V105')+lamp(-25,75,bit(a))+lamp(25,75,bit(b))
+       +line('M-43 105H43L24 148H-24Z')+line('M'+(k?25:-25)+' 105L0 148V177',c,4)
+       +line('M-33 127H-49V157',muted,2)+label(-43,176,'S'+k,c,17)+lamp(0,193,bit(y)))
+   })+label(260,240,'S = 0 选 A，S = 1 选 B',muted)
+   return [d,'四个选择位独立作用，输出 Y = '+bits(y,4)+'。']
+ },'')
+ scene('dgwidth','寄存器截断',({w,limit,extra},t)=>{
+   const width=w+extra,n=2**w,k=limit%2**width,c=at(t,n),good=+(c<limit),real=+(c<k)
+   let d=label(75,41,'写入 K')+label(75,117,'寄存器')
+   d+=seq(6,i=>{
+     const x=150+59*i,keep=i>=6-width,b=(limit>>(5-i))&1
+     return cell(x,19,55,b,!keep&&!!b)+(keep?arrow(x+27,54,x+27,89,teal):label(x+27,77,'×',b?orange:muted,22))
+       +(keep?cell(x,95,55,b):label(x+27,117,'—',muted))
+   })
+   d+=box(24,152,125,49,'计数 '+c)+arrow(149,176,183,176)+box(183,152,145,49,'小于 '+k+' ？',mint,teal)+arrow(328,176,376,176)+lamp(393,176,real)+label(453,182,'实际')
+   d+=label(260,235,'期望 '+good+'　实际 '+real+'　'+(real===good?'一致':'不一致'),real===good?teal:orange)
+   return [d,'门限寄存器保留低 '+width+' 位，写入 '+limit+'，读回 '+k+'。计数范围为 0 至 '+(n-1)+'。']
+ },'计数慢放',8)
+ scene('pwm','脉冲驱动 RC',({on,freq,tau},t)=>{
+   const phase=t%1,D=on/16,r=1000/(freq*tau),hi=Math.expm1(-D*r)/Math.expm1(-r),lo=hi*Math.exp(-(1-D)*r)
+   const high=phase<D,v=high?1-(1-lo)*Math.exp(-phase*r):hi*Math.exp(-(phase-D)*r)
+   let d=strip(16,(x,w,i)=>cell(x,18,w,+(i<on),i===at(phase,16)))+label(260,78,'一周期 '+fmt(1000/freq)+' μs · 每格一个计数值',muted,18)
+   d+=box(20,112,91,46,high?'3.3 V':'0 V',high?mint:grey,color(high))+resistor(111,135,138)+dot(249,135)+cap(249,135,72)+ground(249,207)
+   d+=line('M249 135H320')+label(180,113,'R')+label(218,180,'C')+label(402,120,'输出电压')+gauge(320,130,164,v)+label(402,173,fmt(3.3*v,3)+' V',teal,21)+label(102,212,'τ = '+tau+' μs')
+   return [d,'橙框为当前计数格。'+(on===0||on===16?'输入恒定，电容电压保持不变。':high?'高电平，电容充电。':'低电平，电容放电。')]
+ },'周期慢放',5)
+ const truth=[0,0,1,1,0,1,0,1]
+ const faulty=(v,f)=>{
+   if(f>=6)return f%2
+   const a=[v>>2,v>>1&1,v&1]
+   a[f>>1]=f%2
+   return a[0]?a[2]:a[1]
+ }
+ scene('dgfault','并行比对输出',({fault,first,tests},t)=>{
+   const i=at(t,tests),vec=j=>(first+j)%8,v=vec(i),a=truth[v],b=faulty(v,fault),bad=a!==b
+   const p='SABY'[fault>>1]+' 固定 '+fault%2
+   let d=box(19,81,104,48,'SAB '+bits(v,3))+line('M123 105H145V54H178M145 105V156H178')+dot(145,105)
+   d+=box(178,32,115,44,'真值表')+box(178,134,115,44,p,sand,orange)
+   d+=line('M293 54H393V83M293 156H393V127')+lamp(339,54,a)+lamp(339,156,b)+box(356,83,74,44,'XOR')+arrow(430,105,451,105)
+   d+=label(477,112,bad?'错':'同',bad?orange:teal,24)+strip(tests,(x,w,j)=>cell(x,202,w,+(truth[vec(j)]===faulty(vec(j),fault)),i===j,bits(vec(j),3)))
+   return [d,'第 '+(i+1)+' 组，预期 '+a+'，实测 '+b+'。下排为全部向量，绿色表示输出一致。']
+ },'向量回放')
+ scene('dgcover','输入与故障记分板',({start,step,n},t)=>{
+   const count=at(t,n)+1,seen=new Set(),detected=new Set()
+   let v
+   for(let j=0;j<count;j++){
+     v=(start+j*step)%8;seen.add(v)
+     for(let f=0;f<8;f++)if(faulty(v,f)!==truth[v])detected.add(f)
+   }
+   const d=label(260,29,'已测输入  SAB　'+seen.size+' / 8')+strip(8,(x,w,i)=>cell(x,44,w,+seen.has(i),v===i,bits(i,3)))
+    +gauge(22,87,476,seen.size/8)+label(260,139,'已检出故障　'+detected.size+' / 8')
+    +strip(8,(x,w,i)=>cell(x,154,w,+detected.has(i),false,'SABY'[i>>1]+'='+i%2))
+    +gauge(22,197,476,detected.size/8)+label(260,239,'第 '+count+' / '+n+' 次 · 当前输入 '+bits(v,3),blue)
+   return [d,'已重复 '+(count-seen.size)+' 次。下排每格表示一个端口固定为 0 或 1，绿色表示已检出。']
+ },'测试回放',8)
+ scene('dff','时钟沿采样',({start,width,cq},t)=>{
+   const now=t*16,rises=[1,5,9,13],D=x=>+(x>=start&&x<start+width),clk=+(mod(now-1,4)<2)
+   const sample=Math.floor((now-1)/4),visible=Math.floor((now-1-cq)/4),q=visible<0?0:D(rises[visible])
+   let d=pin(86,61,'D',D(now))+pin(86,124,'CLK',clk)+line('M102 61H180',color(D(now)),4)+line('M102 124H180',color(clk),4)
+   d+=rect(180,28,149,128,soft,blue,3)+line('M180 110L201 124L180 138',blue)+label(202,67,'D')+label(308,67,'Q')+label(260,111,'↑ 采样',blue,18)
+   d+=line('M329 61H417',color(q),4)+lamp(433,61,q)+label(416,124,'延时 '+fmt(cq,3)+' ns',muted,17)
+   d+=strip(4,(x,w,i)=>label(x+w/2,189,'↑ '+rises[i]+' ns',muted,18)+cell(x,200,w,i<=sample?D(rises[i]):0,sample===i,i<=sample?D(rises[i]):'·'))
+   return [d,fmt(now)+' ns，'+(sample<0?'尚未采样。':sample>visible?'已采样，仍在等待时钟到 Q 延时。':'输出保持最近一次采到的值。')]
+ },'时间慢放',8)
+ scene('counter','四位同步计数',({speed,n,initial},t)=>{
+   const f=2**speed,c=4*f*t,k=Math.floor(c+.75),word=(initial+k)%16,clk=+(mod(c-.25,1)<.5)
+   let d=label(260,27,'已计 '+k+' 个上升沿 · 计数值 '+word)+rect(18,42,484,114,white,grey,8)
+   d+=strip(4,(x,w,i)=>{
+     const j=3-i,b=word>>j&1,u=x+w/2
+     return rect(u-42,50,84,95,j===n?sand:soft,j===n?orange:blue,7)+label(u,77,'Q'+j)+lamp(u,105,b)
+      +line('M'+(u-11)+' 145l11-12 11 12')+line('M'+u+' 145V177',color(clk))+dot(u,177,4,color(clk))
+   })
+   d+=line('M22 177H440',color(clk),3)+label(23,207,'CLK　'+f+' MHz',ink,18,'start')+label(490,207,'共用上升沿',muted,18,'end')
+   d+=label(260,239,'Q'+n+'　'+hz(f*1e6/2**(n+1))+'　·　'+2**(n+1)+' 分频',orange)
+   return [d,'初值 '+bits(initial,4)+'，经过 '+fmt(4*t)+' μs，四个寄存器同步更新到 '+bits(word,4)+'。']
+ },'时钟慢放',10)
+ scene('dgfsm','逐拍识别 101',({data,overlap,reset},t)=>{
+   const i=at(t,8),input=bits(data,8),prefix=['空','1','10']
+   let before=0,q=0,hits=0,hit=false
+   for(let j=0;j<=i;j++){
+     before=reset===j+1?0:q
+     const b=+input[j]
+     hit=before===2&&!!b
+     hits+=+hit
+     q=hit?overlap:b?1:before===1?2:0
+   }
+   let d=strip(8,(x,w,j)=>cell(x,17,w,+input[j],j===i,input[j]))
+   d+=label(260,82,'第 '+(i+1)+' 拍'+(reset===i+1?' · 先清零':'')+'　输入 '+input[i],orange)
+   d+=dot(85,148,42,soft,blue)+label(85,155,prefix[before],blue,23)+arrow(127,148,210,148)
+   d+=box(210,123,100,50,hit?'命中':'更新',hit?mint:grey,hit?teal:muted)+arrow(310,148,393,148,teal)
+   d+=dot(435,148,42,mint,teal)+label(435,155,prefix[q],teal,23)+label(85,225,'原前缀')+label(435,225,'新前缀')+label(260,211,'已命中 '+hits+' 次',teal)
+   return [d,'状态 '+before+' → '+q+'。'+(hit?overlap?'保留末尾的 1，允许下一次重叠。':'命中后不保留末位。':'只保留能作为 101 开头的最长后缀。')]
+ },'逐拍回放')
+ scene('dgdds','相位圆与余弦查表',({fs,word,start},t)=>{
+   const i=at(t,9),code=j=>(start+word*j)%16,p=code(i)/16,x=128+86*cos(p),y=125-86*sin(p),k=word>8?word-16:word
+   let d=dot(128,125,86,white,grey)+line('M42 125H214M128 39V211',grey,2)
+   d+=seq(16,j=>dot(128+86*cos(j/16),125-86*sin(j/16),3.7,muted))
+   d+=arrow(128,125,x,y,blue,3)+line('M'+x+' '+y+'V125',teal,2.4,'stroke-dasharray="4 4"')+dot(x,y,6,blue)+dot(x,125,5,teal)
+   d+=label(128,26,'4')+label(232,131,'0')+label(23,131,'8')+label(128,239,'12')
+   d+=label(383,34,'相位码 '+code(i)+' / 16',blue)+label(383,67,'余弦 '+fmt(cos(p),3),teal)+line('M269 146H499',grey)
+   d+=seq(9,j=>{
+     const x=276+j*27,y=146-50*cos(code(j)/16),c=j===i?orange:teal
+     return line('M'+x+' 146V'+y,c,3)+dot(x,y,j===i?6:4,c)
+   })+label(383,234,'等效 '+fmt(Math.abs(k)*fs/16)+' kHz',ink,18)
+   return [d,'样本 n = '+i+'。相位码每次加 '+word+' 并对 16 取余，横轴投影给出余弦样本。']
+ },'采样慢放',7.2)
+ scene('dgdecim','滑动平均与抽取',({m,n,fin},t)=>{
+   const i=at(t,5),j=i*m,rate=64/m,alias=Math.abs(fin-Math.round(fin/rate)*rate)
+   const x=k=>cos(fin*k/64),avg=k=>Array.from({length:n},(_,a)=>x(k-a)).reduce((u,v)=>u+v,0)/n
+   const gain=fin===0?1:Math.abs(Math.sin(n*pi*fin/64)/(n*Math.sin(pi*fin/64)))
+   let d=label(260,26,'截至样本 '+j+' 的 '+n+' 点窗口 · 余弦示例')
+   d+=line('M20 88H500',grey)+strip(n,(l,w,k)=>{
+     const u=l+w/2,v=x(j-n+1+k)
+     return line('M'+u+' 88v'+(-39*v),blue,4)+dot(u,88-39*v,4,blue)
+   })
+   d+=box(19,155,130,48,'均值 '+fmt(avg(j),2))+arrow(149,179,187,179)+box(187,155,74,48,'↓ '+m,mint,teal)
+   d+=arrow(261,179,298,179)+line('M300 179H504',grey)+seq(5,k=>{
+     const u=318+42*k,v=avg(k*m),c=i===k?orange:teal
+     return line('M'+u+' 179v'+(-32*v),c,3)+dot(u,179-32*v,5,c)
+   })+label(260,242,'保留样本 0、'+m+'、'+2*m+'、'+3*m+'、'+4*m,muted,18)
+   return [d,'每 '+m+' 个均值保留一个。'+(gain<1e-10?'该频率落在零点，没有残留谱线。':'折叠位置 '+fmt(alias)+' kHz。')+'按稳态延伸输入。']
+ },'抽取慢放')
+ scene('dglink','接收端与采样窗口',({tau,j,when})=>{
+   const end=1000-j,peak=-Math.expm1(-(end-j)/tau)
+   const v=when<=j?0:when<=end?-Math.expm1(-(when-j)/tau):peak*Math.exp(-(when-end)/tau)
+   const a=j-tau*Math.log(.3),b=Math.min(1000,end+tau*Math.log(peak/.7)),ok=v>=.7
+   let d=box(19,37,75,47,'发送')+resistor(94,60.5,138)+line('M232 60.5H325')+dot(232,60.5)
+   d+=cap(232,60.5,66)+ground(232,126.5)+label(161,36,'R')+label(199,99,'C')+label(107,128,'τ = '+tau+' ps')
+   d+=box(325,37,172,47,ok?'电平满足':'余量不足',ok?mint:sand,ok?teal:orange)
+   d+=label(409,112,'高 ≥ '+fmt(v,3)+' V',ink,18)+label(409,139,'低 ≤ '+fmt(1-v,3)+' V',ink,18)
+   d+=rect(30,178,460,24,grey)+(b>a?rect(30+.46*a,178,.46*(b-a),24,mint,teal):'')+arrow(30+when*.46,158,30+when*.46,190,ok?teal:orange,3)
+   d+=label(30,232,'0',muted,18)+label(260,232,'采样 '+when+' ps',ok?teal:orange)+label(490,232,'1000 ps',muted,18,'end')
+   return [d,b>a?'绿色为有效区间 '+fmt(a,1)+' 至 '+fmt(b,1)+' ps，箭头指示当前采样点。':'最差边沿组合下，没有非零宽度的有效窗口。']
+ },'')
+ scene('power','CMOS 开关与负载',({v,f,alpha},t)=>{
+   // The two drawings are ideal end states, not an assumed RC transient.
+   const up=t<.5,e=v*v,p=e*f*alpha
+   let d=label(134,25,'VDD = '+fmt(v)+' V')+line('M113 38H155M134 38V54M134 101V145M134 192V215')
+   d+=place(134,54,sw(0,0,47,up),90)+place(134,145,sw(0,0,47,!up),90)+ground(134,215)
+   d+=label(65,84,'上拉',up?teal:muted)+label(65,175,'下拉',up?muted:teal)
+   d+=dot(134,123)+line('M134 123H220',color(up),3)+cap(220,123,72)+ground(220,195)+label(220,107,up?fmt(v)+' V':'0 V',color(up))+label(246,242,'1 pF',muted,18)
+   d+=label(396,38,up?'充电后':'放电后',up?teal:blue,21)+label(396,80,'单次电源供能',muted,18)+label(396,109,fmt(e,4)+' pJ',blue,21)
+   d+=label(396,155,'平均动态功耗',muted,18)+gauge(302,170,188,p/980)+label(396,218,fmt(p,3)+' μW',teal,21)
+   return [d,'每微秒平均 '+fmt(alpha*f)+' 次上升。仅切换充放电终态，播放节奏与实际时钟无关。']
+ },'两态示意',4)
+ scene('dgreuse','权重的两条读取路径',({uses,off,on},t)=>{
+   const i=at(t,uses),u=t*uses-i,plain=(i+1)*off,reused=off+(i+1)*on,max=Math.max(plain,reused)
+   let d=label(260,25,'第 '+(i+1)+' / '+uses+' 次使用 · 读取能量累计值')
+   d+=box(20,44,90,43,'片外')+arrow(110,65,387,65)+dot(120+252*u,65,6,blue)+box(388,44,109,43,'乘加器')
+   d+=gauge(22,105,327,plain/max,blue)+label(497,118,plain+' pJ',blue,19,'end')
+   d+=box(20,145,90,43,'片外')+arrow(110,166,209,166,i===0?blue:grey)+box(210,145,90,43,'片上',mint,teal)
+   d+=arrow(300,166,387,166,teal)+box(388,145,109,43,'乘加器')+gauge(22,210,327,reused/max)+label(497,223,reused+' pJ',teal,19,'end')
+   d+=i===0&&u<.5?dot(119+145*u,166,6,blue):dot(309+67*(i?u:2*u-1),166,6,teal)
+   return [d,'上路每次片外读，下路只搬入一次。计至本次完成，复用方案'+(plain===reused?'持平。':(plain>reused?'节省 ':'多用 ')+Math.abs(plain-reused)+' pJ。')]
+ },'访问慢放',8)
+ scene('dgroof','乘加阵列利用率',({peak,bw,intensity})=>{
+   const supply=bw*intensity,rate=Math.min(peak,supply)
+   const d=label(133,24,'乘加单元',ink,18)+seq(64,i=>{
+     const x=24+28*(i%8),y=36+26*Math.floor(i/8),fill=clamp(rate-i)
+     return i<peak?rect(x,y,22,20,grey,muted,3)+(fill?rect(x,y,22*fill,20,mint,teal,3):''):dot(x+11,y+10,1.8,grey)
+   })+label(387,34,'每拍 '+bw+' 字节')+arrow(387,46,387,77)+box(282,77,210,40,'× '+intensity+' MAC/B')
+   +label(387,151,'可供 '+supply+' 次乘加',blue)+label(387,188,'上限 '+rate+' 次 / 拍',teal,20)
+   +gauge(284,205,206,rate/peak)+label(387,244,'利用率 '+fmt(rate/peak*100)+'%',muted,18)
+   return [d,'绿色表示平均利用量，半格为跨拍平均。'+(supply===peak?'算力恰好匹配供数。':supply<peak?'供数不足，仍有空闲单元。':'计算阵列已满载。')]
+ },'')
+}
+
+;
+'use strict'
+// Process playback interpolates each model from its initial condition to the chosen endpoint.
+// Geometry is schematic. Colours are local to the legends; no external SVG assets or IDs.
+window.sceneMaterials=({scene,fmt,blue,ink,teal,orange,muted,soft,mint,sand,grey,white,violet,pi,clamp,seq,line,rect,dot,label,box,arrow,flow,place,gauge})=>{
+ const nm=n=>fmt(n,1)+' nm',pct=n=>fmt(n*100,1)+'%',ps=n=>fmt(n,2)+' ps'
+ const silicon='#aec5e4',resin='#cbbafb',oxide='#80dcca',metal='#f5b066',purp='#6947b8'
+ const dashed='stroke-dasharray="5 5"'
+ const area=(path,c,border=ink)=>'<path d="'+path+'Z" fill="'+c+'" stroke="'+border+'" stroke-width="1.6" stroke-linejoin="round"/>'
+ const fade=(a,svg)=>'<g opacity="'+clamp(a)+'">'+svg+'</g>'
+ const side=(stage,rows)=>box(20,7,292,34,stage,soft,blue,18)+line('M330 12V242',grey,2)+
+   rows.map(([name,v,c],i)=>label(423,33+77*i,name,muted,17)+label(423,61+77*i,v,c||ink,20)).join('')
+ const legend=(a,b,c,d)=>rect(25,226,16,16,a,ink,3)+label(50,241,b,ink,17,'start')+
+   rect(168,226,16,16,c,ink,3)+label(193,241,d,ink,17,'start')
+ const slab=(y=172,h=36)=>rect(22,y,288,h,silicon,ink,2)
+ const dash=(x,y,a,b,c=muted)=>line('M'+x+' '+y+'L'+a+' '+b,c,1.8,dashed)
+ const mode='工艺进度'
+ scene('resist','曝光与显影',({w,dose,neg},t)=>{
+   const mask=w*.288,width=(w+100-100/dose)*.288,lo=166-width/2,hi=166+width/2
+   const exposure=clamp(t/.4),develop=clamp((t-.42)/.46),h=71*(1-develop)
+   const strip=(x,width,left,c)=>left>.01?rect(x,172-left,width,left,c,purp):''
+   const caption=t<.42?'透过掩模曝光':t<.88?'显影去胶':neg?'中央留胶':'中央开口'
+   const draw=side((neg?'负胶':'正胶')+' · '+caption,[['透光窗口',nm(w)],['相对曝光量',fmt(dose)],['最终阈值区',nm(width/.288),purp]])+
+     slab()+strip(22,lo-22,neg?h:71,resin)+strip(hi,310-hi,neg?h:71,resin)+strip(lo,width,neg?71:h,exposure>.01?'#ecd8ff':resin)+
+     fade(1-develop,rect(22,70,144-mask/2,12,ink)+rect(166+mask/2,70,144-mask/2,12,ink)+
+      area('M'+(166-mask/2)+' 81h'+mask+'L'+hi+' 101H'+lo,sand,metal)+
+      fade(exposure*.7,rect(lo,101,width,71,metal))+seq(3,i=>{const x=166+(i-1)*mask*.32;return arrow(x,50,x,94,orange,2)}))+
+     dash(lo,90,lo,175,purp)+dash(hi,90,hi,175,purp)+legend(resin,'光刻胶',silicon,'硅衬底')
+   return [draw,'显影截面示意。虚线间达到阈值的区域宽 '+nm(width/.288)+'，'+(neg?'负胶在此保留。':'正胶在此去除。')]
+ },mode)
+ scene('litho','光锥与焦深',({na,lambda,k},t)=>{
+   const cd=k*lambda/na,dof=.5*lambda/(na*na),a=na*119,h=.081*dof,y=142+(t-.5)*140
+   const inside=Math.abs(y-142)<=h/2
+   const draw=side('焦面扫描 · '+(inside?'焦深范围内':'超出焦深'),[['孔径 NA',fmt(na)],['最小线宽',nm(cd),blue],['焦深',nm(dof),teal]])+
+     rect(22,142-h/2,288,h,mint,teal)+area('M'+(166-a)+' 64H'+(166+a)+'L166 142',soft,blue)+
+     seq(5,i=>line('M'+(166+(i-2)*a/2)+' 64L166 142l'+(-(i-2)*a*.4)+' 62',blue,1.5))+
+     area('M26 61Q166 36 306 61Q166 85 26 61',oxide,teal)+dash(25,142,307,142)+
+     line('M24 '+y+'H308',inside?teal:orange,4)+dot(166,142,4,ink)+legend(mint,'焦深区间',inside?teal:orange,'晶圆表面')
+   return [draw,'光锥示意，角度未按比例。离焦 '+nm((y-142)/.081)+'，焦深区间按焦面上下各一半标出。']
+ },'离焦扫描')
+ scene('oxidation','氧化界面生长',({t:limit,a,b},t)=>{
+   const now=t*limit,x=2*b*now/(Math.sqrt(a*a+4*b*now)+a),th=31*x,top=125-.56*th,bottom=125+.44*th
+   const draw=side('氧化剂到达硅界面',[['归一化时间',fmt(now)],['氧化层厚度',fmt(x,3),teal],['相对初速',pct(a/(2*x+a)),blue]])+
+      slab(bottom,207-bottom)+(th>.01?rect(22,top,288,th,oxide,teal):'')+dash(23,125,309,125,ink)+
+      seq(6,i=>{const x=46+48*i;return line('M'+x+' 49V'+bottom,teal,1.3)+dot(x,50+((t*3+i*.37)%1)*(bottom-51),4,blue)})+
+      line('M23 '+bottom+'H309',ink,2.4)+legend(oxide,'氧化层',silicon,'硅')
+   return [draw,'归一化生长慢放，虚线是初始表面。当前速率 '+fmt(b/(2*x+a),3)+'，反应界面随膜厚增加而下移。']
+ },mode)
+ scene('oxsplit','热生长与沉积',({d,grow,si},t)=>{
+   const total=d*t,g=Math.min(total,d*grow/100),dep=total-g,lost=.44*g,y=129+lost*.4,mid=y-g*.4
+   const draw=side(dep>0?'沉积补足膜厚':grow?'热氧化消耗硅':'表面沉积',[['当前硅厚',nm(si-lost),blue],['热生长膜厚',nm(g),teal],['沉积膜厚',nm(dep),purp]])+
+     slab(y,(si-lost)*.4)+(g?rect(22,mid,288,.4*g,oxide,teal):'')+(dep?rect(22,mid-dep*.4,288,dep*.4,resin,purp):'')+
+     dash(15,129,317,129,ink)+line('M22 '+y+'H310',blue,2)+legend(oxide,'热生长',resin,'沉积')
+   return [draw,'截面示意，虚线为原硅面。已消耗 '+nm(lost)+' 硅，膜顶抬升 '+nm(total-lost)+'。']
+ },'成膜进度')
+ scene('etch','刻蚀截面',({d,w,ratio},t)=>{
+   const z=d*clamp(t/.9),a=z*ratio,left=166-w*.144,right=332-left,y=172-.72*Math.max(0,100-z)
+   const theta=z>100?Math.asin(100/z):pi/2
+   // Clip the elliptical attack front at the stop layer, including the over-etch interval.
+   const wall=sign=>seq(26,i=>{
+     const angle=theta*(sign<0?25-i:i)/25
+     return 'L'+(166+sign*.288*(w/2-a*Math.cos(angle)))+' '+(100+.72*z*Math.sin(angle))
+   })
+   const draw=side(!z?'保护条覆盖金属':z<100?'刻蚀 · 外侧还有残膜':z>100?'过刻 · 停在底层':'恰好清底',
+      [['等效刻深',nm(z)],['单侧侧蚀',nm(a),orange],['当前金属顶宽',z?nm(w-2*a):'整面膜',blue]])+
+      slab()+area('M22 172V'+y+wall(-1)+wall(1)+'H310V172',metal,orange)+
+      rect(left,80,right-left,20,resin,purp)+dash(left,101,left,172,purp)+dash(right,101,right,172,purp)+
+      seq(4,i=>{const x=i<2?35+30*i:297-30*(i-2);return arrow(x,54,x,y-6,teal,2.2)})+legend(resin,'掩模',metal,'金属')
+   return [draw,'截面纵向放大。外侧残膜 '+nm(Math.max(0,100-z))+'。'+(z>100?'过刻时注意掩模两侧下方的空隙。':'虚线对应保护条边缘。')]
+ },mode)
+ scene('liftoff','沉积与剥离',({h,u,angle},t)=>{
+   const reach=h*Math.tan(angle*pi/180),margin=u-reach,blocked=margin>0
+   const c=clamp((t-.05)/.55)*9,lift=blocked?clamp((t-.66)/.26):0,top=179-h*.288
+   const span=.288*(200+Math.min(u,reach)),entry=200-Math.max(0,-margin)/2,k=blocked?1:.5
+   let layers='',rays=''
+   for(const sign of [-1,1]){
+     const at=v=>166+sign*.288*v,edge=at(200),foot=at(200+u),far=at(500)
+     layers+=area('M'+edge+' '+top+'H'+far+'V179H'+foot,resin,purp)
+     if(c>0)layers+=rect(Math.min(edge,far),top-c,Math.abs(far-edge),c,metal,orange)
+     if(margin<0&&c>0)layers+=line('M'+edge+' '+top+'L'+foot+' 179',orange,c*.58)
+     rays+=arrow(at(entry),top,at(entry+k*reach),top+k*(179-top)-1,teal,2.5)
+   }
+   const draw=side(t<.62?'定向沉积':blocked?lift===1?'剥离后留下金属条':'剥离胶层与顶膜':margin<0?'侧壁暴露 · 可能连膜':'临界入射 · 需复核',
+     [['单侧底切',nm(u),purp],['横向射程',nm(reach),teal],['遮蔽余量',nm(margin),blocked?teal:orange]])+
+     slab(179,30)+fade(1-lift,place(0,-lift*10,layers))+
+     (c?rect(166-span,179-c,span*2,c,metal,orange):'')+fade(1-clamp((t-.5)/.14),rays)+legend(resin,'倒坡胶',metal,'沉积金属')
+   return [draw,'直线沉积示意，膜厚夸大。'+(blocked?'底切比射程多 '+nm(margin)+'，演示理想剥离。':margin<0?'射线可直达侧壁，展示连膜风险。':'最斜射线与胶壁相切。')]
+ },mode)
+ scene('stepheight','轮廓仪扫描',({h,slope,gap},t)=>{
+   const base=x=>174-.54*slope*x,read=x=>base(x)-(x>=0 ? .54*h : 0),at=x=>166+x*2.88
+   const x=100*t-50,y=read(x),l=-gap/2,r=-l
+   const draw=side('探针扫描 · '+(x<0?'裸基底':'薄膜表面'),[['原始高差',nm(h+slope*gap)],['基底倾斜项',nm(slope*gap),orange],['校正高度',nm(h),teal]])+
+     area('M22 207V'+base(-50)+'L310 '+base(50)+'V207',silicon)+
+     area('M166 174V'+read(0)+'L310 '+read(50)+'V'+base(50),metal,orange)+
+     dash(166,174,310,base(50),ink)+dash(at(l),read(l),at(r),read(l),teal)+
+     dot(at(l),read(l),5,teal,white)+dot(at(r),read(r),5,teal,white)+
+     place(at(x),y,area('M-10 -26H10L0 0',ink)+line('M0 -26v-7',ink,5))+
+     legend(metal,'薄膜',teal,'取样点')
+   return [draw,'纵向放大示意。当前位置 '+fmt(x,1)+' μm，表面高度 '+nm(slope*x+(x>=0?h:0))+'。沿虚线外推基底。']
+ },'扫描位置')
+ scene('diffusion','有限源扩散',({t:limit,d,x},t)=>{
+   const elapsed=limit*t,w=Math.sqrt(1+d*elapsed),f=z=>Math.exp(-((z/w)**2))/w,y=55+25*x
+   const draw=side('从表面向硅内扩散',[['扩散宽度',fmt(w,2)+' L₀'],['相对表面峰值',pct(1/w),blue],['观测点浓度比',f(x)<.0001?'＜0.01%':fmt(100*f(x),2)+'%',orange]])+
+     rect(22,55,288,150,soft)+seq(75,i=>fade(f((i+.5)*.08),rect(22,55+i*2,288,2,blue)))+
+     rect(22,55,288,150,'none',ink)+dash(22,55+w*25,310,55+w*25,teal)+line('M22 '+y+'H310',orange,2.3)+dot(166,y,5,orange,white)+legend(blue,'浓度高',orange,'观测深度')
+   return [draw,'扩散慢放。归一化时间 '+fmt(elapsed)+'，虚线在峰值的 1/e 处，橙线为 '+fmt(x)+' L₀。']
+ },mode)
+ scene('activate','退火与活化',({dose,mu,t:limit},t)=>{
+   const elapsed=limit*t,f=1-.8*Math.exp(-elapsed),rs=1/(1.602176634e-19*mu*dose*1e13*f),n=Math.round(10*dose)
+   const draw=side('示意杂质的活化过程',[['时间',fmt(elapsed)+' τ'],['活化率',pct(f),teal],['薄层方阻',fmt(rs,1)+' Ω/□',blue]])+
+    rect(22,55,288,146,soft,blue,4)+seq(5,j=>line('M35 '+(73+27*j)+'h262',silicon,1.8))+
+    seq(10,i=>line('M'+(44+27*i)+' 63v128',silicon,1.8))+
+    seq(50,i=>{const j=(17*i)%50,x=44+(j%10)*27,y=73+27*Math.floor(j/10)
+      return i>=n?dot(x,y,3,muted):i<Math.round(f*n)?dot(x,y,8,teal,white):dot(x+5,y-5,7,metal,orange)})+
+    legend(teal,'已活化',metal,'未活化')
+   return [draw,'色点数量按剂量示意，活化数取整。迁移率 '+fmt(mu)+' cm²/(V·s)，方阻按连续活化率计算。']
+ },mode)
+ scene('overlay','焊盘对准',({w,dx,dy},t)=>{
+   const p=clamp(t/.85),x=11*dx*p,y=-11*dy*p,a=11*w,l=166-a/2,b=130-a/2
+   const wid=Math.max(0,a-Math.abs(x)),ht=Math.max(0,a-Math.abs(y)),f=wid*ht/(a*a)
+   const draw=side('俯视 · 从对准到偏移',[['横向偏差',fmt(dx*p)+' μm'],['纵向偏差',fmt(dy*p)+' μm'],['有效重叠',pct(f),f?teal:orange]])+
+     seq(15,i=>line('M89 '+(53+i*11)+'H243M'+(89+i*11)+' 53V207',grey,1))+
+     rect(l,b,a,a,silicon,blue)+fade(.65,rect(l+x,b+y,a,a,metal,orange))+
+     (f?rect(Math.max(l,l+x),Math.max(b,b+y),wid,ht,teal):'')+
+     rect(l,b,a,a,'none',blue)+rect(l+x,b+y,a,a,'none',orange)+
+     dot(166,130,3,blue)+dot(166+x,130+y,3,orange)+legend(silicon,'下层',metal,'上层')
+   return [draw,'绿色为实际重叠区，面积 '+fmt(wid*ht/121,3)+' μm²。'+(f?'接触电阻为理想值的 '+fmt(1/f)+' 倍。':'无有效接触。')]
+ },'偏移进度')
+ scene('stackrc','平面与跨层布线',({l,b,keep},t)=>{
+   const h=l*keep/100,delay=(x,y)=>(100*(200*x+50+y)+100*x*(100*x+50+y))/1000
+   const flat=delay(l,0),stack=delay(h,b),max=Math.max(flat,stack)*1.12,now=max*t
+   const strip=(y,x,dt,c)=>{
+     const end=40+x*81
+     return rect(22,y+6,288,15,silicon,ink)+line('M40 '+y+'H'+end,c,6)+dot(40,y,5,ink)+dot(end,y,6,c,white)+
+       gauge(22,y+30,288,Math.min(dt,now)/max,c)+line('M'+(22+288*dt/max)+' '+(y+26)+'v20',ink,2)
+   }
+   const end=40+81*h
+   const draw=side('互连长度与时间常数',[['平面布线',ps(flat),blue],['跨层布线',ps(stack),teal],['节省时间',ps(flat-stack),stack>flat?orange:teal]])+
+     label(22,67,'平面线长 '+fmt(l)+' mm',blue,18,'start')+strip(84,l,flat,blue)+
+     label(22,157,'保留 '+keep+'%  ·  键合 '+b+' fF',teal,18,'start')+strip(193,h,stack,teal)+
+     rect(22,168,288,10,silicon,ink)+rect(end-4,178,8,15,metal,orange)+dot(end,193,5,orange)
+   return [draw,'时间条示意 Elmore 一阶矩，黑刻度为各自终值。当前 '+ps(now)+'，橙色为跨层连接。']
+ },'时间对比')
+ scene('yield','缺陷与良品',({area,density,count},t)=>{
+   const m=area*density/100,f=Math.exp(-m),scan=Math.min(100,Math.floor(t*108))
+   // Quantile tiles: deterministic, to avoid showing random variation as a model prediction.
+   const draw=side('缺陷检视 · 百格示意',[['每颗平均缺陷',fmt(m,3)],['无缺陷概率',fmt(f*100,2)+'%',teal],['预计良品数',fmt(f*count,1)+' 颗',blue]])+
+      seq(100,i=>{const x=87+16*(i%10),y=51+16*Math.floor(i/10),tested=i<scan,good=(i*37%100+.5)/100<=f
+        return rect(x,y,13,13,!tested?grey:good?mint:sand,!tested?muted:good?teal:orange,2)+(tested&&!good?dot(x+6.5,y+6.5,3.2,orange):'')})+
+      legend(mint,'无缺陷',sand,'含致命缺陷')
+   return [draw,'检视 '+scan+' 格，每格代表约 1% 的投产量。色块按理论比例取整，预计数按 '+count+' 颗计算。']
+ },'检视进度')
+ scene('cdwindow','线宽逐条量测',({mean,sigma,tol},t)=>{
+   const z=[-2.326,-1.645,-1.282,-.842,-.524,-.253,0,.253,.524,.842,1.282,1.645,2.326]
+   const i=Math.min(12,Math.floor(13*t)),value=mean+sigma*z[i],ok=Math.abs(value-100)<=tol
+   const draw=side('分位样条 · '+(ok?'合格':value<100?'偏窄':'偏宽'),[['规格范围',(100-tol)+'–'+(100+tol)+' nm'],['距均值',fmt(z[i],3)+' σ'],['当前线宽',fmt(value,2)+' nm',ok?teal:orange]])+
+     rect(42+1.86*(100-tol),49,3.72*tol,162,mint)+
+     seq(z.length,j=>{const w=mean+sigma*z[j],c=j===i?ok?teal:orange:muted
+       return rect(42,53+j*12.3,1.86*w,7,j===i?c:grey,c,2)+(j===i?arrow(19,56+j*12.3,36,56+j*12.3,c):'')})+
+     [-1,1].map(s=>dash(42+1.86*(100+s*tol),49,42+1.86*(100+s*tol),211,teal)).join('')+
+     legend(mint,'合格窗口',grey,'线宽样条')
+   return [draw,'由窄到宽检视，条带右端落在绿区内即合格。样条取自不同分位，不能直接计数求良率。']
+ },'测量进度')
+ scene('bondyield','逐层堆叠',({n,die,bond},t)=>{
+   const k=Math.min(n,1+Math.floor(n*t)),p=die/100,j=(bond/100)**(k-1),raw=1000*p**k*j,kgd=1000*p*j
+   const tower=(x,good,c,bg)=>seq(n,i=>{
+     const y=204-i*18
+     return rect(x,y,115,13,i<k?bg:white,i<k?c:grey,2)+
+       (i>0&&i<k?seq(5,j=>rect(x+8+j*22,y+13,9,5,metal)):'')+
+       (i<k?rect(x,y+3,115*good/1000,7,c):'')
+   })
+   const draw=side('已叠 '+k+' / '+n+' 层',[['已键合界面',k-1+' 个'],['随机配对',fmt(raw,1)+' 组',blue],['先筛良片',fmt(kgd,1)+' 组',teal]])+
+     label(93,67,'随机配对',blue,18)+label(239,67,'先筛良片',teal,18)+tower(35,raw,blue,soft)+tower(181,kgd,teal,mint)+
+     label(166,242,'深色长度表示当前良品比例',muted,17)
+   return [draw,'每层 1000 颗，橙色为键合点示意。已完成的界面全部通过的概率为 '+pct(j)+'。']
+ },'叠层进度')
+}
+
+;
+'use strict'
+window.sceneRadio=({scene,fmt,hz,blue,ink,teal,orange,muted,soft,mint,sand,grey,white,violet,pi,sin,cos,clamp,seq,line,rect,dot,label,box,arrow,flow,place,ground,resistor,cap,sw,op,gauge})=>{
+ const lin=x=>10**(x/10),db=x=>10*Math.log10(x),pct=x=>fmt(100*x,2)+'%'
+ const curve=(n,p,c,w=3,attrs='')=>line(seq(n+1,i=>(i?'L':'M')+p(i/n).map(x=>fmt(x,2)).join(' ')),c,w,attrs)
+ const dash='stroke-dasharray="5 6"'
+ const val=(x,y,n,c=ink)=>label(x,y,n,c,18)
+ scene('rfchain','接收链路',({block,stop,gain},t)=>{
+  const desired=[-90,-92,gain-92,gain-98],interferer=[block,block-2-stop,block-2-stop+gain,block-8-stop+gain]
+  const margin=-10-interferer[2]
+  const draw=label(132,27,'目标信号  dBm',blue)+label(390,27,'阻塞信号  dBm',orange)+
+   seq(4,i=>{
+    const x=14+i*127
+    return (i===3?'':arrow(x+98,74,x+125,74,muted))+
+     box(x,50,98,48,['天线','预选器','低噪放','混频器'][i],i===3&&margin<0?sand:soft,i===3&&margin<0?orange:ink)+
+     seq(2,j=>{const p=(j?interferer:desired)[i],c=j?orange:blue,y=125+44*j
+      return val(x+49,y,p,c)+gauge(x+2,y+7,94,(p+120)/130,c)})
+   })+dot(63+381*t,42,5,teal)+label(260,233,'混频器输入余量  '+margin+' dB',margin<0?orange:teal,20)
+  return [draw,(margin<0?'干扰超过上限，后级功率仅作线性外推。':'混频器输入未越限。')+'绿点示意信号路径，条长以 −120 dBm 为起点。']
+ },'信号路径')
+ scene('image','镜像变频',({carrier,inter,high},t)=>{
+  const d=high?1:-1,lo=carrier+d*inter,im=lo+d*inter
+  const draw=label(260,25,'射频输入与本振  ·  MHz',muted)+
+   line('M30 92H490',ink,2)+seq(3,i=>{
+    const x=85+175*i,c=i===1?violet:(i===0)===Boolean(high)?blue:orange
+    return label(x,57,lo+(i-1)*inter,c,21)+line('M'+x+' 67V92',c,4)+val(x,118,i===1?'本振':c===blue?'目标':'镜像',c)
+   })+seq(2,i=>{
+    const x=i?435:85,dx=i?-1:1,c=(i===0)===Boolean(high)?blue:orange
+    return arrow(x,131,260-36*dx,180,c)+dot(x+(260-36*dx-x)*t,131+49*t,5,c)
+   })+line('M260 128V173',violet,2,dash)+box(154,182,212,51,'差频  '+inter+' MHz',mint,teal,21)
+  return [draw,carrier+' 与 '+im+' MHz 位于本振 '+lo+' MHz 两侧，差频相同。箭头示意变频路径。']
+ },'频率映射')
+ scene('match','入射与反射',({r,x,z},t)=>{
+  const den=(r+z)**2+x*x,re=(r*r+x*x-z*z)/den,im=2*x*z/den
+  const a=u=>cos(t+1-u),b=u=>re*cos(t-1+u)-im*sin(t-1+u)
+  const draw=val(106,25,'入射 →',blue)+val(259,25,'← 反射',orange)+val(413,25,'叠加电压',teal)+
+   rect(24,46,450,136,soft,'none',6)+line('M24 114H474',muted,1.3,dash)+
+   curve(128,u=>[24+450*u,114-30*a(u)],blue,2)+curve(128,u=>[24+450*u,114-30*b(u)],orange,2.4)+
+   curve(128,u=>[24+450*u,114-30*(a(u)+b(u))],teal,3.8)+line('M474 46V182',ink,3)+
+   dot(474,114-30*(a(1)+b(1)),5,teal)+val(102,211,'馈线 '+z+' Ω')+val(377,211,'负载 '+r+(x>=0?' + j':' − j')+Math.abs(x)+' Ω')+
+   label(249,242,'一个波长  ·  源端至负载',muted,17)
+  return [draw,'慢放一周期，电压按入射峰值归一化。反射功率为入射功率的 '+pct(re*re+im*im)+'。']
+ },'慢放相位')
+ scene('quarter','变换段驻波',({load,zt,f},t)=>{
+  const phase=f/8,k=zt/load,scale=53/Math.max(1,k)
+  const v=(u,p)=>cos(p)*cos((1-u)*phase)-k*sin(p)*sin((1-u)*phase)
+  const env=u=>Math.hypot(cos((1-u)*phase),k*sin((1-u)*phase))
+  const draw=val(260,27,'变换段 '+zt+' Ω   ·   电长度 '+fmt(phase*360,1)+'°')+
+   rect(98,54,324,134,mint,'none',5)+line('M20 121H498',muted,1.6,dash)+
+   seq(2,i=>curve(128,u=>[98+324*u,121+(i?1:-1)*scale*env(u)],teal,1.8,dash))+
+   curve(128,u=>[98+324*u,121-scale*v(u,t)],blue,3.4)+dot(422,121-scale*v(1,t),5,orange)+
+   line('M98 54V188M422 54V188',ink,2)+val(55,94,'50 Ω',ink)+val(465,94,load+' Ω',ink)+
+   val(55,162,'馈线',muted)+val(465,162,'负载',muted)+label(260,224,'瞬时电压与幅度包络',blue)
+  return [draw,'负载端电压峰值归一为 1，纵向自动缩放。当前变换段长度为 '+fmt(phase,3)+' 个波长。']
+ },'慢放相位')
+ scene('rflnet','L 型匹配网络',({r,b,x})=>{
+  const q=r*b/1000,re=r/(1+q*q),im=x-q*re
+  const coil=seq(4,()=> 'a11 11 0 0 1 22 0')
+  const draw=val(121,32,'串联电感 '+fmt(x*5/pi,1)+' nH',blue)+val(366,32,'并联电容 '+fmt(b*5/pi,1)+' pF',teal)+
+   line('M36 80H100'+coil+'H448M36 181H448')+cap(290,80,101)+resistor(448,80,101,90)+
+   dot(290,80)+dot(290,181)+dot(36,80,5,white,blue)+dot(36,181,5,white,blue)+
+   val(131,105,'+j'+x+' Ω',blue)+val(237,137,b+' mS',teal)+val(389,137,r+' Ω')+
+   arrow(35,145,111,145,blue)+val(70,131,'看入',blue)+
+   box(65,201,390,42,'100 MHz    Zᵢₙ = '+fmt(re,1)+(im<0?' − j':' + j')+fmt(Math.abs(im),1)+' Ω',soft,blue,19)
+  return [draw,'并联支路先把实部变为 '+fmt(re,2)+' Ω，串联电感只改变输入电抗。']
+ },'')
+ scene('friis','噪声折算',({gain,first,second})=>{
+  const a=lin(first),b=(lin(second)-1)/lin(gain),f=a+b
+  const draw=val(260,26,'两级接收机  ·  输入端等效噪声')+
+   box(30,53,184,59,'首级 NF '+fmt(first,1)+' dB',soft,blue)+box(306,53,184,59,'次级 NF '+fmt(second,1)+' dB',sand,orange)+
+   arrow(215,83,304,83,muted)+val(260,69,fmt(gain,1)+' dB',teal)+
+   val(121,143,'首级因子 '+fmt(a,3),blue)+val(389,143,'次级增量 '+fmt(b,4),orange)+
+   rect(30,159,460,25,sand,orange,4)+rect(30,159,460*a/f,25,blue,'none',3)+
+   label(260,223,'总噪声因子 '+fmt(f,3)+'   ·   '+fmt(db(f))+' dB',ink,20)
+  return [draw,'蓝色含源噪声，橙色为除以首级增益后的次级附加噪声，占总量的 '+pct(b/f)+'。']
+ },'')
+ scene('rfyfactor','冷热噪声源',({nf,enr,bw},t)=>{
+  const hot=t<.5,F=lin(nf),Y=1+lin(enr)/F
+  const low=db(1.380649e-23*290*bw*1e9*F),high=low+db(Y),c=hot?orange:blue
+  const draw=box(14,17,116,43,'热态',hot?sand:white,orange)+box(14,89,116,43,'冷态',hot?white:soft,blue)+
+   line('M130 39H151M130 110H151M198 74H228')+dot(151,39,4,orange)+dot(151,110,4,blue)+
+   dot(198,74,4)+line('M198 74L151 '+(hot?39:110),c,3.5)+
+   box(228,47,105,54,'增益 30 dB',mint,teal,17)+arrow(335,74,369,74,c)+box(372,47,132,54,fmt(hot?high:low,2)+' dBm',hot?sand:soft,c,18)+
+   seq(2,i=>{const y=165+i*40,p=i?low:high,col=i?blue:orange
+    return val(46,y+6,i?'冷态':'热态',col)+gauge(91,y-7,286,(p+110)/60,col)+val(449,y+6,fmt(p,2)+' dBm',col)
+   })+label(260,244,'功率刻度 −110 至 −50 dBm',muted,17)
+  return [draw,'切换噪声源时增益和带宽不变。冷热差为 '+fmt(high-low,3)+' dB，对应线性功率比 '+fmt(Y,3)+'。']
+ },'冷热切换')
+ scene('im3','双音输出谱',({pin,gain,ip3})=>{
+  const main=pin+gain,spur=3*pin+gain-2*ip3,y=p=>191-(p+170)*.68
+  const draw=val(260,25,'输出功率  ·  dBm')+line('M28 191H492',muted,2)+
+   seq(4,i=>{const x=76+i*122,isFund=i===1||i===2,p=isFund?main:spur,c=isFund?blue:orange
+    return line('M'+x+' 191V'+y(p),c,5)+dot(x,y(p),5,c)+label(x,y(p)-12,p,c,20)+val(x,216,899+i,c)
+   })+label(260,243,'频率 (MHz)  ·  蓝色基波，橙色三阶互调',muted,17)
+  return [draw,'纵轴从 −170 dBm 起。互调比每个基波低 '+fmt(main-spur)+' dB，输入每降 1 dB，差距增加 2 dB。']
+ },'')
+ scene('rfspur','中频通带',({delta,mid,bw})=>{
+  const X=f=>44+2.25*f,lo=mid-bw/2,hi=mid+bw/2
+  const draw=val(260,24,'目标中频通带  '+lo+'–'+hi+' MHz',teal)+
+   rect(X(lo),45,2.25*bw,151,mint,teal,2)+line('M44 195H494',ink,2)+
+   seq(5,i=>val(X(i*50),218,50*i,muted))+
+   seq(2,i=>{const f=delta*(i+1),x=X(f),y=78+63*i,c=i?orange:blue
+    const a=x<300?'start':'end',dx=x<300?12:-12
+    return line('M44 '+y+'H494',muted,1,dash)+dot(x,y,6,c)+label(x+dx,y-12,(i?'2×2 杂散 ':'一次差频 ')+f+' MHz',c,18,a)
+   })+val(260,245,'混频输出频率 (MHz)',muted)
+  return [draw,'绿色为通带，干扰在 '+(900+delta)+' MHz。2×2 杂散'+(Math.abs(2*delta-mid)<=bw/2?'落入':'避开')+'通带。标记只表示频率。']
+ },'')
+ scene('rfref','扫频接收窗',({ref,line:level,bw},t)=>{
+  const x=f=>260+56*f,y=p=>187-(p+110)*2,center=8*t-4,band=bw/1000
+  const floor=-130+db(1000*bw*Math.sqrt(pi/(4*Math.LN2)))
+  const poles=[-2,-1,1,2],power=m=>level-(Math.abs(m)-1)*12
+  const measured=db(lin(floor)+poles.reduce((v,m)=>v+lin(power(m))*Math.exp(-4*Math.LN2*((center-m*ref)/band)**2),0))
+  const draw=val(116,24,'参考杂散  ·  dBc',blue)+val(384,24,'扫频读数 '+fmt(measured,1)+' dBc',teal)+
+   rect(x(center-band/2),40,56*band,147,mint,teal,1)+line('M36 187H484',ink,2)+
+   line('M36 '+y(floor)+'H484',orange,2,dash)+
+   poles.map(m=>line('M'+x(m*ref)+' 187V'+y(power(m)),blue,3.8)+dot(x(m*ref),y(power(m)),4,blue)).join('')+
+   line('M'+x(center)+' 40V187',teal,1.4)+dot(x(center),y(measured),6,teal)+
+   seq(5,i=>val(36+i*112,211,i*2-4,muted))+val(260,241,'相对载波频偏 (MHz)  ·  橙线为噪声底',muted)
+  return [draw,'移去载波，蓝线从 −110 dBc 起绘。绿色窗口宽度等于 RBW，绿点为高斯滤波后的功率。']
+ },'扫频位置',10)
+ scene('rfphase','相位方差分解',({a,lo,fc})=>{
+  const f=10**lo,A=lin(a)*1e8,N=lin(-145),b=1e6
+  const variance=(l,h)=>2*(A*(1/l-1/h)+N*(h-l)),sum=variance(f,b)
+  const ps=Math.sqrt(sum)*1e6/(2*pi*fc)
+  const draw=val(260,25,'各十倍频段贡献的相位方差占比')+
+   seq(4,i=>{
+    const low=10**(2+i),high=10*low,start=Math.max(f,low),fraction=start>=high?0:variance(start,high)/sum
+    const y=58+i*40
+    return label(16,y+5,['100–1k','1k–10k','10k–100k','100k–1M'][i]+' Hz',muted,17,'start')+
+     gauge(142,y-7,254,fraction,i<2?blue:teal)+label(497,y+5,start>=high?'区间外':pct(fraction),ink,18,'end')
+   })+box(29,203,462,40,'从 '+hz(f)+' 积至 1 MHz  ·  抖动 '+fmt(ps,4)+' ps',soft,blue,18)
+  return [draw,'各段按线性谱密度积分后相加。低频端被截断的部分不计，总相位抖动为 '+fmt(Math.sqrt(sum)*1000,3)+' mrad。']
+ },'')
+ scene('rffold','通带折叠图',({fc,bw,fs},t)=>{
+  const l=fc-bw/2,h=fc+bw/2,X=f=>27+466*f/240,Y=f=>27+466*f/(fs/2)
+  const fold=f=>Math.abs(f-fs*Math.round(f/fs)),edge=(Math.floor(l*2/fs)+1)*fs/2
+  const ranges=edge<h?[[l,edge],[edge,h]]:[[l,h]]
+  const draw=val(260,26,'输入通带  '+l+'–'+h+' MHz',blue)+line('M27 68H493M27 180H493',muted,2)+
+   seq(5,i=>val(27+i*116.5,56,i*60,muted))+
+   seq(3,i=>val(27+i*233,205,fmt(fs*i/4,2),muted))+
+   ranges.map(([a,b],i)=>{
+    const x=X(a),z=X(b),w=Y(fold(a)),v=Y(fold(b)),c=i?orange:blue
+    return '<path d="M'+x+' 68H'+z+'L'+v+' 180H'+w+'Z" fill="'+c+'" opacity="0.13"/>'+
+     line('M'+x+' 68H'+z+'M'+w+' 180H'+v,c,5)+line('M'+x+' 68L'+w+' 180M'+z+' 68L'+v+' 180',c,1.7)
+   }).join('')+
+   (()=>{const f=l+t*bw,p=X(f),q=Y(fold(f));return arrow(p,72,q,176,teal,2.6)+dot(p,68,5,teal)+dot(q,180,5,teal)})()+
+   val(260,239,'采样后 0 至 '+fmt(fs/2)+' MHz  ·  两条横轴比例不同',ink)
+  return [draw,'当前 '+fmt(l+t*bw)+' MHz 映射至 '+fmt(fold(l+t*bw))+' MHz。'+(edge<h?'两段频带在输出端部分或完全重叠。':fold(l)>fold(h)?'低端与高端次序反转。':'频率顺序保持。')]
+ },'带内扫频')
+ scene('rfharm','漏极工作轨迹',({ratio,knee,vdd},t)=>{
+  const b=ratio/100,peak=b<=1/9?1:Math.sqrt((1+3*b)/(12*b)),a=(1-knee/100)/(peak*(1+3*b-4*b*peak**3))
+  const v=u=>vdd*(1-a*(cos(u)-b*cos(3*u))),i=u=>Math.max(0,cos(u)),X=n=>55+218*n/vdd,Y=n=>195-138*n
+  const draw=val(112,25,'漏极电流 (A)',ink)+val(369,25,'瞬时管耗 '+fmt(v(t)*i(t),3)+' W',orange)+
+   line('M55 48V195H499',ink,2)+seq(3,k=>val(31,Y(k*.5)+5,k*.5,muted))+
+   seq(5,k=>val(55+k*109,218,fmt(k*vdd/2),muted))+
+   line('M'+X(vdd*knee/100)+' 48V195',muted,1.6,dash)+
+   rect(55,Y(i(t)),X(v(t))-55,195-Y(i(t)),sand,orange,0,'opacity=".72"')+
+   curve(256,u=>[X(v(u)),Y(i(u))],blue,3.6)+dot(X(v(t)),Y(i(t)),6,orange)+
+   val(260,244,'漏极电压 (V)  ·  虚线为电压下限',muted)
+  return [draw,'慢放一周期。橙色矩形面积表示瞬时管耗，周期平均管耗为 '+fmt(vdd/pi-vdd*a/4,3)+' W。']
+ },'慢放相位')
+ scene('rfarray','阵列与波束',({angle,d,ratio},t)=>{
+  const s=Math.sin(pi*angle/180)
+  const power=(r,h)=>{const a=pi*d*(r*Math.sin(h)-s),z=Math.sin(a);return Math.abs(z)<1e-10?1:(Math.sin(8*a)/(8*z))**2}
+  const point=(h,r)=>[260+r*Math.sin(h),180-r*Math.cos(h)]
+  const beam=(r,c,w)=>curve(360,u=>{const h=pi*(u-.5);return point(h,161*power(r,h))},c,w)
+  const [xt,yt]=point(angle*pi/180,166)
+  const draw=seq(3,i=>curve(80,u=>point(pi*(u-.5),161*(i+1)/3),grey,1.8))+
+   line('M99 180H421M260 19V180',muted,1.4,dash)+
+   line('M260 180L'+xt+' '+yt,orange,2,dash)+dot(xt,yt,4,orange)+
+   beam(1,orange,2.8)+beam(ratio,blue,3.6)+
+   val(54,27,'设计频率',orange)+val(465,27,'工作频率',blue)+val(62,183,'−90°',muted)+val(459,183,'+90°',muted)+
+   seq(8,j=>{
+    const x=260+(j-3.5)*55*d,phase=t-j*d*s
+    return dot(x,207,7,white,teal)+line('M'+x+' 207l'+(6*cos(phase))+' '+(-6*sin(phase)),teal,2.6)
+   })+val(260,244,'阵元相位慢放  ·  目标方向 '+angle+'°',ink)
+  return [draw,'半径表示归一化功率，虚线指向目标。工作频率下目标方向的功率比为 '+pct(power(ratio,pi*angle/180))+'。']
+ },'慢放相位')
+}
+
+;
+'use strict'
+// Layout drawings use the same simplified networks as the plotted models.
+// Clock paths and interconnects use ps throughout, except the transmission line (ns).
+window.sceneLayout=({scene,fmt,blue,ink,teal,orange,muted,soft,mint,sand,grey,white,violet,clamp,seq,line,rect,dot,label,box,arrow,place,gauge,resistor,cap,ground})=>{
+ const val=(x,u,d=2)=>fmt(x,d)+' '+u,ps=x=>val(x,'ps'),ns=x=>val(x,'ns',3),v=x=>val(x,'V',3)
+ const L=(x,y,s,c=ink,z=18)=>label(x,y,s,c,z,'start')
+ const R=(x,y,s,c=ink,z=18)=>label(x,y,s,c,z,'end')
+ const dash=(x,y,x2,y2,c=muted)=>line('M'+x+' '+y+'L'+x2+' '+y2,c,1.8,'stroke-dasharray="5 5"')
+ const fill=(d,bg,c)=>'<path d="'+d+'Z" fill="'+bg+'" stroke="'+c+'" stroke-width="1.8"/>'
+ const cursor=(x,y,h)=>line('M'+x+' '+y+'v'+h,violet,2.1)+dot(x,y,4.2,violet)
+ const cross=(x,y)=>place(x,y,line('M-8 -8L8 8M-8 8L8 -8',orange,4))
+ const via=(x,y)=>rect(x-9,y-9,18,18,white,ink,1)+rect(x-5,y-5,10,10,ink)
+ scene('vias','反相器版图',({fault,vin,load})=>{
+   const n=1/(1+Math.exp((.6-vin)*20))
+   const out=k=>{const gp=k===1?0:1-n,gn=k===2?0:n;return 1.2*gp/(gp+gn+1/load+(k===3?100:0))}
+   const contact=(x,y,err)=>err?rect(x-12,y-12,24,24,sand,orange,3)+cross(x,y):via(x,y)
+   const draw=rect(18,14,297,18,blue)+rect(18,221,297,18,ink)+label(165,29,'VDD  1.2 V',white,16)+label(165,236,'GND',white,16)+
+     rect(49,54,143,41,sand,orange,4)+rect(49,158,143,41,mint,teal,4)+
+     rect(109,42,19,170,'#d4c6ff',violet)+line('M26 126H118',violet,7)+
+     L(22,115,'输入',violet,17)+L(22,148,v(vin),violet,17)+
+     line('M70 31V74M70 180V222',muted,14)+via(70,74)+via(70,180)+
+     line('M160 74H211V180H160M211 126H293',blue,14)+
+     contact(160,74,fault===1)+contact(160,180,fault===2)+dot(211,126,6,white,blue)+
+     (fault===3?line('M211 180V223',orange,8)+via(211,224)+label(246,205,'10 Ω',orange,17):'')+
+     label(265,110,'输出',blue,17)+resistor(285,126,96,90)+label(285,67,'下拉',muted,17)+label(285,88,val(load,'kΩ'),ink,17)+
+     line('M330 12V242',grey,2)+box(343,11,166,35,['连接完整','上拉开路','下拉开路','短接至地'][fault],fault?sand:mint,fault?orange:teal)+
+     [fault,0].map((k,i)=>label(426,75+89*i,i?'参考网表':'提取网表',muted,17)+label(426,103+89*i,v(out(k)),i?teal:blue,21)+
+       gauge(354,115+89*i,144,out(k)/1.2,i?teal:blue)).join('')
+   return [draw,'俯视示意，紫色为共栅，蓝色为输出走线。提取与参考电压差 '+val(1000*(out(fault)-out(0)),'mV',2)+'。']
+ },'')
+ scene('drcgap','金属间距扫描',({gap,bulge,rule},t)=>{
+   const x=52+416*t,mid=t>=.25&&t<=.625,s=gap-2*bulge,m=mid?s:gap,bad=m<rule
+   const outer=gap*.23,inner=s*.23
+   const metal=sign=>fill('M52 '+(122+sign*79)+'H468V'+(122+sign*outer)+'H312V'+(122+sign*inner)+'H156V'+(122+sign*outer)+'H52',sign<0?soft:mint,sign<0?blue:teal)
+   const draw=L(20,25,'间距规则 '+rule+' nm')+R(500,25,(m<0?'重叠 ':bad?'违例 ':'合格 ')+Math.abs(m)+' nm',bad?orange:teal)+
+     metal(-1)+metal(1)+(s<0?rect(156,122+inner,156,-2*inner,orange):'')+
+     (gap<rule?rect(52,119,416,6,orange):s<rule?rect(156,119,156,6,orange):'')+
+     cursor(x,40,164)+line('M'+(x-10)+' '+(122-.23*m)+'h20M'+(x-10)+' '+(122+.23*m)+'h20',bad?orange:teal,4)+
+     [0,2,5,8].map(n=>label(52+52*n,233,n+' μm',muted,17)).join('')
+   return [draw,'沿线 '+val(8*t,'μm')+'。两边各外扩 '+bulge+' nm，中段净距 '+s+' nm。橙色标出违例区。']
+ },'检查位置')
+ scene('fitclip','模型边界',({amp,gain,sr},t)=>{
+   const time=5*t,a=amp*gain,k=Math.max(0,a/sr-.5),linear=a*(1-Math.exp(-2*time))
+   const raw=time<k?time*sr:a-(a-k*sr)*Math.exp(-2*(time-k)),y=Math.min(2,raw)
+   const top=Math.max(2.4,a),u=158,range=316,limit=u+range*2/top
+   const state=raw>=2?'限幅':time<k?'限速爬升':'指数建立'
+   const draw=box(18,13,121,42,v(amp),soft,blue)+arrow(140,34,168,34)+box(170,13,119,42,'增益 ×'+gain,mint,teal)+
+     arrow(290,34,319,34)+box(322,13,181,42,'目标 '+v(a))+
+     L(21,88,'时间 '+val(time,'μs'),muted)+R(498,88,'压摆率 '+val(sr,'V/μs'),muted)+
+     [linear,y].map((n,i)=>{const y=119+58*i,c=i?teal:blue
+        return L(19,y+6,i?'受限模型':'线性模型',c)+rect(u,y-10,range,20,grey,'none',3)+
+          rect(u,y-10,range*n/top,20,c,'none',3)+R(474,y+34,v(n),c)
+     }).join('')+dash(limit,161,limit,192,orange)+L(18,237,'当前阶段 · '+state,raw>=2?orange:teal)+R(499,237,'橙线为 2 V 上限',orange)
+   return [draw,'阶跃慢放。两模型的时间常数均为 0.5 μs，此时输出相差 '+v(linear-y)+'。']
+ },'瞬态时间')
+ scene('timing','时序检查窗',({period,max,min,skew},t)=>{
+   const end=Math.max(period+skew,max)+100,x=a=>109+381*(a+250)/(end+250),now=t*(end+250)-250
+   const setup=period+skew-100-max,hold=min-skew-50
+   const band=(l,r,y,valid)=>rect(x(l),y,x(r)-x(l),44,valid?mint:sand,valid?teal:orange)
+   const edge=(a,y,c)=>line('M109 '+y+'H'+x(a)+'v-23H490',c,3)
+   const lane=(name,d,y,limit,pass)=>{
+     const col=pass?teal:orange
+     return L(14,y-4,name)+edge(d,y,blue)+dot(x(d),y-12,4,blue)+
+       line('M'+x(d)+' '+(y+12)+'H'+x(limit),col,3)+dot(x(limit),y+12,3,col)
+   }
+   const draw=L(14,24,'发射沿 0 ps',muted)+R(503,24,'当前 '+ps(now),violet)+
+    L(14,68,'接收钟')+line('M109 73H'+x(skew)+'V48H'+x(skew+period/2)+'V73H'+x(skew+period)+'V48H490',ink,2.7)+
+    band(skew,skew+50,86,hold>=0)+band(period+skew-100,period+skew,145,setup>=0)+
+    dash(x(0),37,x(0),196)+dash(x(skew),45,x(skew),131)+dash(x(period+skew),45,x(period+skew),191)+
+    lane('最快路径',min,115,skew+50,hold>=0)+lane('最慢路径',max,175,period+skew-100,setup>=0)+cursor(x(now),38,158)+
+    box(14,205,237,39,'保持裕量 '+ps(hold),hold<0?sand:mint,hold<0?orange:teal)+
+    box(267,205,237,39,'建立裕量 '+ps(setup),setup<0?sand:mint,setup<0?orange:teal)
+   return [draw,'同一次发射的两种到达时间。首沿后 50 ps 检查保持，次沿前 100 ps 检查建立。']
+ },'时钟慢放')
+ scene('fanout','缓冲链逐级延时',({load,stages:n,p},t)=>{
+   const F=2**load,r=F**(1/n),even=n*(p+r),same=n*p+n-1+F,now=t*same
+   const chain=(y,equal)=>{
+     const pitch=410/n,c=equal?teal:blue,d=equal?even:same
+     const gates=seq(n,i=>{
+       const a=equal?i*(p+r):i*(p+1),dt=equal?p+r:p+(i===n-1?F:1)
+       const f=clamp((now-a)/dt),h=10+(equal?12*i/n*load/8:0),x=26+(i+.5)*pitch
+       return place(x,y,fill('M-16 -'+h+'V'+h+'L15 0',f>=1?c:white,c)+
+         (f>0&&f<1?dot(-13+f*26,0,4,c):''))
+     })
+     return L(18,y-33,equal?'等倍率 · 每级 '+fmt(r)+' 倍':'同尺寸 · 末级 '+F+' 倍',c)+
+       R(501,y-33,fmt(d)+' τ',c)+line('M20 '+y+'H464',ink,2.2)+gates+
+       cap(464,y,52,90,c)+ground(464,y+52)+dot(464,y,5,now>=d?c:white,c)+
+       gauge(22,y+29,406,now/d,c)
+   }
+   const draw=chain(57,true)+chain(169,false)+L(17,245,'当前 '+fmt(now)+' τ',violet)+label(311,245,'负载 '+F+' 倍',muted,17)
+   return [draw,'延时慢放。三角形示意门尺寸，填色表示该级完成。每级单独计入 '+fmt(p)+' τ 寄生延时。']
+ },'路径时间')
+ scene('pipeline','两级流水线',({split,reg,n},t)=>{
+   const a=split*8,b=800-a,cycle=Math.max(a,b)+reg,duration=cycle*(n+1),now=duration*t
+   const k=Math.min(n,Math.floor(t*(n+1))),phase=clamp(t*(n+1)-k),done=Math.min(n,Math.max(0,Math.floor(t*(n+1))-1))
+   const stage=(i,d,y)=>{
+     const j=k+1-i,busy=j>0&&j<=n,c=i?teal:blue,w=288*d/cycle,r=288*reg/cycle
+     return L(16,y+25,i?'后级':'前级',c)+box(72,y,107,38,busy?'指令 '+j:'空闲',busy?(i?mint:soft):grey,busy?c:muted)+
+       rect(201,y,288,38,grey,'none',3)+(busy?rect(201,y,w,38,i?mint:soft,c)+rect(201+w,y,r,38,sand,orange):'')+
+       cursor(201+288*phase,y-5,48)
+   }
+   const draw=L(16,25,'第 '+(k+1)+' / '+(n+1)+' 拍')+R(501,25,'时钟周期 '+ps(cycle),blue)+
+     stage(0,a,51)+stage(1,b,119)+
+     L(16,187,'逻辑 '+fmt(a)+' / '+ps(b),muted)+R(499,187,'橙色 · 寄存器 '+ps(reg),orange)+
+     gauge(17,203,481,done/n,teal)+L(16,242,'完成 '+done+' / '+n+' 条',teal)+R(499,242,'已用 '+ns(now/1000))
+   return [draw,'首拍填充，末拍排空。灰色空余由较慢一级决定，整批耗时 '+ns(duration/1000)+'。']
+ },'执行进度',8)
+ scene('wire','互连等效网络',({length,r,c})=>{
+   const Rw=1000*length*r,Cw=1000*length*c
+   // Four equally weighted midpoint taps exactly reproduce the distributed term R*C/2.
+   const delay=k=>(100*(50+Cw)+Rw*(50+k*Cw))/1000
+   const branch=(x,y,c)=>dot(x,y,4,c)+cap(x,y,44,90,c)+ground(x,y+44)
+   const row=(y,dist)=>{
+     const c=dist?teal:blue
+     return L(14,y-20,dist?'均布 · 四个等权中点':'集中 · 线电容移至末端',c)+R(503,y-20,ps(delay(dist ? .5 : 1)),c)+
+       dot(22,y,5,white,ink)+resistor(22,y,78)+
+       (dist?seq(5,i=>resistor(100+75*i,y,75,0,c))+seq(4,i=>branch(175+75*i,y,c)):
+        line('M100 '+y+'h111',c,2.6)+resistor(211,y,115,0,c)+line('M326 '+y+'H475',c,2.6)+branch(400,y,c))+
+       branch(475,y,ink)+label(60,y+37,'100 Ω',ink,17)+label(475,y+83,'50 fF',ink,16)+
+       label(270,y+82,dist?'每支 '+val(Cw/4,'fF',3):'末端另加 '+val(Cw,'fF'),c,17)
+   }
+   const draw=row(40,true)+row(164,false)
+   return [draw,'总线阻 '+val(Rw,'Ω')+'。两端小段电阻各为中段一半，分布模型的一阶矩少 '+ps(Rw*Cw/2000)+'。']
+ },'')
+ scene('irdrop','供电线取电位置',({width,sheet,current},t)=>{
+   const r=sheet/width,d=current*r,h=10+width*3,x=70+394*t
+   const track=(y,many)=>{
+     const c=many?teal:blue,bg=many?mint:soft,drop=d*(many?t-t*t/2:t),local=current*(many?1-t:1)
+     return L(18,y-30,many?'沿线均匀取电':'末端集中取电',c)+R(501,y-30,'局部电流 '+val(local,'mA'),c)+
+      rect(70,y-h/2,394,h,bg,c,2)+L(15,y+6,'1 V',ink,17)+
+      seq(25,i=>rect(70+i*15.76,y-h/2,15.77,h,orange,'none',0,'opacity="'+(.8*d/500*((i+.5)/25-(many ? .5 : 0)*((i+.5)/25)**2))+'"'))+
+      (many?seq(7,i=>arrow(98+56*i,y+h/2,98+56*i,y+37,c,2)):arrow(464,y+h/2,464,y+37,c))+
+      cursor(x,y-h/2-5,h+10)+R(500,y+61,'局部压降 '+val(drop,'mV'),c)
+   }
+   const draw=track(53,false)+track(174,true)+L(18,235,'距离 '+val(t*1000,'μm'),violet)
+   return [draw,'稳态沿线扫描。全线 '+val(r,'Ω')+'，紫线处电压分别为 '+v(1-d*t/1000)+'、'+v(1-d*(t-t*t/2)/1000)+'。']
+ },'扫描位置')
+ scene('stub','行波与反射',({len,load,tr},t)=>{
+   const delay=len/15,gamma=(load-50)/(load+50),now=t*(tr+2*delay)*1.08
+   const step=x=>.5*clamp(x/tr),incident=u=>step(now-delay*u),reflected=u=>gamma*step(now-delay*(2-u))
+   const wave=(y,fn,c)=>{
+     const pts=seq(121,i=>(i?'L':'M')+(68+3.2*i)+' '+(y-74*fn(i/120)))
+     return dash(68,y,452,y)+line(pts,c,3.8)
+   }
+   const mark=(x,y,c)=>x<0||x>1?'':dot(68+384*x,y,5,c,white)
+   const draw=L(15,24,'源端 50 Ω',ink)+label(260,24,'传输线 '+val(len,'cm'),muted,18)+R(504,24,'负载 '+val(load,'Ω'))+
+     arrow(182,46,338,46,blue)+L(12,86,'入射',blue)+wave(105,incident,blue)+mark(now/delay,105,blue)+
+     (gamma?arrow(338,125,182,125,orange):label(260,131,'终端匹配',teal,17))+
+     L(12,165,'反射',orange)+wave(166,reflected,orange)+(gamma?mark(2-now/delay,166,orange):'')+
+     dash(68,62,68,204)+dash(452,62,452,204)+
+     box(11,211,150,35,v(incident(0)+reflected(0)),soft,blue)+label(260,234,ns(now),muted,18)+
+     box(359,211,150,35,v(incident(1)+reflected(1)),mint,teal)
+   return [draw,'行波电压慢放。单程 '+ns(delay)+'，反射系数 '+fmt(gamma,3)+'。两端读数为入射与反射的和。']
+ },'传播时间')
+}
+
+;
+'use strict'
+window.sceneAnalog=({scene,fmt,hz,blue,ink,teal,orange,muted,soft,mint,sand,grey,white,violet,pi,sin,cos,clamp,seq,line,rect,dot,label,box,arrow,flow,place,ground,resistor,cap,sw,op,gauge})=>{
+ const val=(x,y,n,c=ink)=>label(x,y,n,c,18)
+ const dash='stroke-dasharray="5 6"'
+ const curve=(n,p,c,w=3)=>line(seq(n+1,i=>(i?'L':'M')+p(i/n).map(x=>fmt(x,2)).join(' ')),c,w)
+ const eps=rp=>Math.expm1(rp*Math.LN10/10)
+ const loss=(e,z)=>10*Math.log10(1+e*z*z)
+ scene('biquad','极点与峰化',({q,f})=>{
+  const z=1/(2*q),b=Math.sqrt(Math.abs(1-z*z)),a=1-2*z*z
+  const sc=78/Math.max(1,(z+b*(z>1))/2.58),x=245-sc*z
+  const pole=(x,y)=>line('M'+(x-6)+' '+(y-6)+'l12 12m0 -12l-12 12',orange,4)
+  const draw=val(138,24,'极点平面  s / ω₀',ink)+
+   arrow(20,134,279,134,muted,1.8)+arrow(245,222,245,40,muted,1.8)+
+   line('M245 '+(134-sc)+'a'+sc+' '+sc+' 0 0 0 0 '+(2*sc),blue,2,dash)+
+   val(267,55,'虚',muted)+val(274,158,'实',muted)+
+   (z<1?line('M245 134L'+x+' '+(134-sc*b)+'M245 134L'+x+' '+(134+sc*b),teal,2)+pole(x,134-sc*b)+pole(x,134+sc*b):pole(x-sc*b,134)+pole(x+sc*b,134))+
+   val(139,242,z>1?'两个负实极点':z===1?'重合的负实极点':'共轭复极点',orange)+
+   box(303,26,202,45,'固有频率 '+f+' kHz')+val(404,106,'在 f₀ 处',muted)+label(404,136,fmt(q)+' 倍',blue,23)+
+   val(404,184,'最大增益位置',muted)+label(404,218,a>0?hz(f*1e3*Math.sqrt(a)):'直流',teal,22)
+  return [draw,'虚线为单位半圆。'+(a>0?'Q 超过 1/√2，峰值频率低于固有频率。':'当前无峰化，最大幅度出现在直流。')]
+ },'')
+ scene('damping','阶跃后的输出电压',({q,f},t)=>{
+  const z=1/(2*q),b=Math.sqrt(Math.abs(1-z*z)),u=2*pi*f*t
+  const v=z===1?1-(1+u)*Math.exp(-u):z<1?1-Math.exp(-z*u)*(Math.cos(b*u)+z/b*Math.sin(b*u)):
+   1-((z+b)*Math.exp((-z+b)*u)-(z-b)*Math.exp((-z-b)*u))/(2*b)
+  const x=42+218*v,m=z<1?1+Math.exp(-pi*z/b):1
+  const draw=box(19,17,121,45,'阶跃 1 V')+arrow(140,40,184,40)+box(185,17,151,45,'二阶低通',mint,teal)+arrow(336,40,373,40,teal)+
+   box(374,17,127,45,fmt(v,3)+' V',v>1?sand:soft,v>1?orange:blue,20)+
+   val(112,101,fmt(t*1e3,1)+' µs')+val(390,101,z>1?'过阻尼':z===1?'临界阻尼':'欠阻尼',teal)+
+   rect(42,146,436,24,grey)+rect(260,146,218,24,sand)+rect(42,146,218*v,24,v>1?orange:blue)+
+   line('M260 132V181',ink,2,dash)+(m>1.003?line('M'+(42+218*m)+' 140v36',orange,3):'')+
+   arrow(x,113,x,141,ink)+val(42,204,'0 V')+val(260,204,'稳态 1 V')+val(478,204,'2 V')+
+   val(260,239,z<1?'首峰 '+fmt(m,4)+' V  ·  '+fmt(500/(b*f))+' µs':'输出单调趋向稳态',orange)
+  return [draw,'慢放 1 ms，指针表示输出。'+(z<1&&500/(b*f)>1e3?'首峰在当前时间窗外。':'保持 Q 不变，改变固有频率比较到达稳态的速度。')]
+ },'阶跃时间',9)
+ scene('order','低通级联分解',({rp,ratio,loss:target})=>{
+  const a=Math.sqrt(eps(target)/eps(rp))
+  const b=Math.ceil(Math.log(a)/Math.log(ratio)-1e-12),c=Math.ceil(Math.acosh(a)/Math.acosh(ratio)-1e-12)
+  const draw=val(260,25,'阻带边缘 '+fmt(ratio)+' fₚ   ·   衰减至少 '+target+' dB')+
+   seq(2,i=>{
+    const n=i?c:b,y=61+i*86,p=Math.floor(n/2),k=p+n%2,w=Math.min(74,462/k),col=i?orange:blue
+    const l=loss(eps(rp),i?Math.cosh(n*Math.acosh(ratio)):ratio**n)
+    return val(118,y,(i?'切比雪夫 I 型':'巴特沃斯')+'  '+n+' 阶',col)+val(387,y,'衰减 '+fmt(l)+' dB',col)+
+     arrow(21,y+30,499,y+30,muted,2)+seq(k,j=>{
+      const x=260+w*(j-k/2)+2
+      return rect(x,y+13,w-4,34,j===p?mint:i?sand:soft,j===p?teal:col,3)+(w>=29?val(x+w/2-2,y+36,j===p?'1':'2',j===p?teal:col):'')
+     })
+   })+val(260,234,'每格代表二阶节，绿色表示附加的一阶节',muted)
+  return [draw,'巴特沃斯需要 '+Math.floor(b/2)+' 个二阶节，切比雪夫需要 '+Math.floor(c/2)+' 个。奇数阶各补一个一阶节。']
+ },'')
+ scene('ripple','通带极值与阻带衰减',({n,rp,zoom})=>{
+  const e=eps(rp),b=loss(e,2**n),c=loss(e,Math.cosh(n*Math.acosh(2)))
+  const y=zoom?95:95*rp/3
+  const draw=val(260,25,'切比雪夫 I 型  ·  '+(zoom?'放大通带':'通带极值'))+
+   rect(105,48,380,y,sand)+line('M105 48H485M105 143H485',muted,1.4,dash)+
+   val(52,54,'0 dB')+val(52,149,'−'+(zoom?fmt(rp):3)+' dB')+
+   curve(140,u=>[105+380*u,48+y*loss(e,Math.cos(n*Math.acos(u)))/rp],orange,2.4)+
+   seq(n+1,i=>dot(105+380*Math.cos(pi*i/(2*n)),48+(i%2?0:y),4,i%2?teal:orange))+
+   val(105,174,'直流')+val(485,174,'fₚ')+val(273,175,'2fₚ 处衰减',muted)+
+   seq(2,i=>val(81,205+34*i,i?'切比雪夫':'巴特沃斯',i?orange:blue)+gauge(153,193+34*i,235,(i?c:b)/90,i?orange:blue)+val(455,205+34*i,fmt(i?c:b)+' dB'))
+  return [draw,'绿点为通带的 0 dB 峰值。'+(n%2?'奇数阶直流处无衰减。':'偶数阶直流处衰减 '+fmt(rp)+' dB。')+'下方按 90 dB 满格。']
+ },'')
+ scene('slew','瞬时斜率与压摆极限',({amp,khz,sr},t)=>{
+  const peak=2*pi*khz*amp/1000,d=peak*cos(t),x=260+14*d,w=14*sr
+  const col=Math.abs(d)>sr?orange:teal
+  const draw=val(121,27,'目标正弦  '+khz+' kHz',blue)+val(378,27,'斜率 '+fmt(d)+' V/µs',col)+
+   line('M24 89H230',muted,1.3,dash)+curve(96,u=>[24+206*u,89-22*amp*sin(u)],blue)+
+   dot(24+206*t,89-22*amp*sin(t),6,col)+
+   box(264,59,236,56,'极限 ±'+fmt(sr)+' V/µs',mint,teal,20)+
+   rect(50,172,420,22,sand)+rect(260-w,172,2*w,22,mint,teal)+line('M260 166V200',ink,2)+arrow(x,139,x,182,col,4)+
+   val(68,223,'−15')+val(260,223,'0 V/µs')+val(452,223,'+15')
+  return [draw,'绿色为可跟随斜率范围。'+(peak>sr?'部分相位超出范围，要求峰值 '+fmt(peak)+' V/µs。':'整个周期都在范围内。')]
+ },'目标正弦相位')
+ scene('gaintrade','两路反馈放大器',({a,b,gb})=>{
+  const fa=20/a,fb=gb/b
+  const draw=seq(2,i=>{
+   const y=44+108*i,g=i?b:a,c=i?orange:blue,bw=i?fb:fa
+   return val(43,y+6,i?'B':'A',c)+arrow(65,y-10,94,y-10,c)+line('M95 '+(y-33)+'v76l87 -38Z',c,3)+
+    label(106,y-4,'+',c,16)+label(106,y+23,'−',c,16)+label(134,y+10,'×'+g,c,16)+line('M182 '+(y+5)+'h24v53h-24',c,2)+
+    box(88,y+45,94,32,'β = 1/'+g,i?sand:soft,c,17)+line('M88 '+(y+61)+'H68v-42',c,2)+arrow(68,y+19,95,y+19,c,2)+
+    val(364,y-11,'增益带宽积 '+(i?gb:20)+' MHz',ink)+
+    gauge(239,y+12,252,bw/Math.max(fa,fb),c)+val(369,y+57,'闭环带宽  '+fmt(bw,3)+' MHz',c)
+  })
+  return [draw,'反馈系数 β 取闭环增益的倒数。'+(a===b?'增益相同，带宽比等于增益带宽积之比。':'先把两路增益调成相同，再比较带宽条。')]
+ },'')
+ scene('adc','采样保持与输出码',({n,fin,fs},t)=>{
+  const k=Math.min(7,Math.floor(t*8)),v=1.65+1.4*sin(k*fin/fs+1/12),step=3.3/2**n
+  const code=Math.floor(v/step),hold=(code+.5)*step,bits=code.toString(2).padStart(n,'0')
+  const draw=val(86,28,hz(fin),blue)+val(259,28,'采样序号 '+k)+val(430,28,fmt(fs/1e3)+' kS/s',teal)+
+   line('M31 78H100M151 78H244M354 78H486')+sw(100,78,51,8*t-k<.18)+
+   cap(193,78,52)+dot(193,78)+ground(193,130)+box(244,55,110,46,n+' 位 ADC')+
+   val(74,119,fmt(v,4)+' V',blue)+val(425,119,fmt(hold,4)+' V',teal)+
+   val(74,146,'采样值',muted)+val(425,146,'码中心',muted)+
+   seq(n,i=>box(260+39*(i-n/2),166,35,39,bits[i],bits[i]==='1'?mint:grey,bits[i]==='1'?teal:muted,21))+
+   val(260,237,'十进制码 '+code+'  ·  量化误差 '+fmt(1000*(hold-v),3)+' mV')
+  return [draw,'依次取前 8 个样本。每个周期先采样再保持，码中心与采样值相差至多半个码宽。']
+ },'采样时序',9)
+ scene('ladder','四位 DAC 的权重求和',({code,v,err})=>{
+  const weights=[8+.08*err,4,2,1],shift=1+.08*err,out=(code+(code>=8?.08*err:0))*v/16
+  const draw=val(250,24,'位权（LSB）  ·  参考电压 '+fmt(v)+' V')+seq(4,i=>{
+   const x=74+124*i,on=code>>(3-i)&1,c=on?i===0?orange:blue:muted
+   return box(x-41,42,82,36,'b'+(3-i)+' = '+on,on?i===0?sand:soft:grey,c)+line('M'+x+' 78v20',c,2)+
+    box(x-46,98,92,37,'× '+fmt(weights[i]),white,c,19)+line('M'+x+' 135v21',c,on?4:1.6)+dot(x,156,4,c)
+  })+line('M74 156H446M260 156V174')+box(160,174,200,40,'合计 '+fmt(out,4)+' V',mint,teal,20)+
+   val(260,242,'0111 → 1000  步长 '+fmt(shift)+' LSB',shift<0?orange:ink)
+  return [draw,'灰色位不参与求和。最高位权重 '+fmt(weights[0])+' LSB，'+(shift<0?'不足以补偿撤掉的 7 LSB。':'可补偿撤掉的 7 LSB。')]
+ },'')
+ scene('fft','记录边界的相位衔接',({fin,p},t)=>{
+  const n=2**p,m=n*fin/64,res=m-Math.round(m),ok=Math.abs(res)<1e-9,k=Math.round(n*t)
+  const pt=(j,r)=>[126+r*cos(j*fin/64),126-r*sin(j*fin/64)],c=ok?teal:orange
+  const draw=dot(126,126,91,soft,blue)+line('M24 126H229M126 25V228',muted,1.4,dash)+
+   seq(n,i=>dot(...pt(i,84),2.6,i<k?blue:muted))+dot(217,126,8,blue)+
+   dot(...pt(n,91),10,'none',c)+arrow(126,126,...pt(k,76),ink,3)+dot(126,126)+
+   val(373,33,n+' 点  ·  '+fmt(m,3)+' 周期')+val(373,72,'蓝点  起点 k = 0',blue)+
+   val(373,107,'圆环  边界 k = '+n,c)+val(373,145,'相位差 '+fmt(res*360,1)+'°',c)+
+   box(267,168,211,42,ok?'首尾相干':'相位不连续',ok?mint:sand,c,20)+val(126,244,'指针  k = '+k)
+  return [draw,'比较 k = 0 与下一段起点 k = N 的相位。'+(ok?'恰好相差整数圈。':'偏离最近频格 '+fmt(res,3)+' 格。')]
+ },'记录位置',8)
+ scene('leakage','频格内的加权相量',({off,n,bin},t)=>{
+  const delta=off-bin,k=Math.floor(t*n),db=x=>fmt(20*Math.log10(Math.max(10**(-4.5),x)),1)
+  const draw=seq(2,j=>{
+   const c=j?orange:blue,x=j?388:132
+   let re=0,im=0,rx=0,ry=0
+   const path=seq(n,i=>{
+    const a=delta*i/n,w=(j?1-cos(i/n):1)/n
+    re+=w*cos(a);im+=w*sin(a)
+    if(i<k){rx=re;ry=im}
+    return 'L'+fmt(x+87*re)+' '+fmt(129-87*im)
+   })
+   return val(x,24,j?'周期 Hann 窗':'矩形窗',c)+dot(x,129,87,white,grey)+
+    line('M'+(x-87)+' 129h174M'+x+' 42v174',grey,2)+
+    line('M'+x+' 129'+path,c,2.4)+line('M'+x+' 129l'+87*rx+' '+(-87*ry),ink,2.4)+
+    dot(x+87*rx,129-87*ry,5,ink)+dot(x+87*re,129-87*im,6,c)+val(x,242,'终值 '+db(Math.hypot(re,im))+' dB',c)
+  })
+  return [draw,'第 +'+bin+' 格，黑点为前 '+k+' 项归一化相量和。终点离圆心越近，该格分量越小。']
+ },'加窗累加')
+ scene('enob','误差功率分配',({n,noise,thd})=>{
+  const v=[2e6/(2**n*Math.sqrt(12)),noise,1e6*Math.SQRT1_2*10**(thd/20)],r=Math.hypot(...v)
+  const names=['量化噪声','额外噪声','谐波失真'],colors=[blue,teal,orange]
+  let x=25
+  const draw=val(87,28,'误差来源')+val(256,28,'有效值 (µV)')+val(433,28,'功率占比')+seq(3,i=>{
+   const y=65+i*38,f=(v[i]/r)**2,w=470*f,c=colors[i],left=x
+   x+=w
+   return dot(30,y-6,6,c)+val(99,y,names[i],c)+val(256,y,fmt(v[i],2),ink)+val(433,y,fmt(100*f,2)+'%',c)+rect(left,164,w,28,c)
+  })+label(260,230,'合成误差 '+fmt(r,2)+' µV RMS',ink,20)
+  return [draw,'各项按功率相加。当前主要限制来自'+names[v.indexOf(Math.max(...v))]+'，试着只增加标称位数。']
+ },'')
+ scene('walden','从功耗到每步能耗',({fs,p,n})=>{
+  const e=1e3*p/fs,f=1e3*e/2**n,c=f>100?orange:teal
+  const draw=box(21,12,225,47,'功耗  '+fmt(p)+' mW')+arrow(133,59,133,91)+box(21,93,225,47,'每次转换 '+fmt(e,3)+' pJ',mint,teal,18)+
+   val(345,79,'÷ '+fs+' MS/s',blue)+arrow(133,140,133,172,teal)+val(345,157,'÷ '+fmt(2**n,2)+' 等效步',muted)+
+   box(21,174,478,44,fmt(f,3)+' fJ/步  ·  基准的 '+fmt(f/100,4)+' 倍',f>100?sand:mint,c,20)+
+   val(260,245,'基准 100 fJ/步  ·  ENOB '+fmt(n)+' 位')
+  return [draw,'固定总功耗与采样率，有效位数增加 1 位，等效步数翻倍，每步能耗减半。']
+ },'')
+ scene('psrr','供电纹波耦合路径',({r,a,n})=>{
+  const v=1e3*r*10**(-a/20),lsb=2048e3/2**n,db=20*Math.log10(v/lsb)
+  const x=42+(db+96)*436/160,c=db>0?orange:teal
+  const draw=box(14,18,132,48,'电源纹波')+arrow(146,42,183,42)+box(184,18,152,48,'抑制 '+a+' dB',mint,teal)+
+   arrow(336,42,373,42,teal)+box(374,18,132,48,n+' 位 ADC')+
+   val(81,97,r+' mVpp',blue)+val(261,97,fmt(v,2)+' µVpp',teal)+val(437,97,fmt(lsb,2)+' µV/码',ink)+
+   val(260,137,'耦合峰峰值 / 码宽  '+fmt(db)+' dB',c)+
+   rect(42,180,261.6,18,mint)+rect(303.6,180,174.4,18,sand)+line('M303.6 174v30',ink,3)+
+   arrow(x,150,x,190,c,4)+val(48,229,'−96')+val(304,229,'0 dB = 1 LSB')+val(474,229,'64')
+  return [draw,'指针为耦合纹波相对码宽的分贝值。'+(db>0?'已超过一个码宽。':'当前未超出一个码宽。')]
+ },'')
+}
+
+;
 // Self-contained, offline experiments. All physical quantities in the model use SI units.
 (() => {
   'use strict';
@@ -961,13 +2559,6 @@ window.makeApplied=({fmt,stat,plot})=>{
     `<label class="ld-control"><span>${name}</span><output data-value="${k}"></output>
     <input type="range" min="${min}" max="${max}" step="${step}" value="${v}" data-key="${k}" aria-label="${name}"></label>`
   ).join('');
-  const schematic = `<svg class="ld-circuit" viewBox="0 0 276 106" role="img" aria-label="输入端串联电阻 R，输出节点经电容 C 接地，输出取电容两端电压">
-    <g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M22 35H70l5-8 9 16 9-16 9 16 9-16 9 16 5-8H254M178 35V60M162 60H194M162 67H194M178 67V84M166 84H190M171 90H185M175 96H181"/>
-      <circle cx="18" cy="35" r="4"/><circle cx="258" cy="35" r="4"/><circle cx="178" cy="35" fill="currentColor" r="2.7"/>
-    </g><g fill="currentColor" text-anchor="middle" font-size="15" font-weight="600">
-      <text x="22" y="58">Vin</text><text x="97" y="18">R</text><text x="211" y="69">C</text><text x="252" y="58">Vout</text>
-    </g></svg>`;
   // Keep the text out of the scaled SVG so small screens retain readable axes.
   const W = 720, H = 270;
   const pts = (x,y) => fmt(W*x)+','+fmt(H*y);
@@ -1041,26 +2632,6 @@ window.makeApplied=({fmt,stat,plot})=>{
     };
   }
 
-  const schemes={
-    invert:`<svg class="ld-circuit" viewBox="0 0 292 160" role="img" aria-label="输入电阻连接运放反相端，输出经反馈电阻返回反相端，同相端接地">
-     <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M16 72H34l4-7 7 14 7-14 7 14 7-14 4 7H127M127 48V126L205 87ZM136 72H148M136 102H148M142 96V108M205 87H276M100 72V27H141l4-7 7 14 7-14 7 14 7-14 4 7H233V87M127 102H100V130M87 130H113M91 136H109M96 142H104"/>
-      <circle cx="12" cy="72" r="4"/><circle cx="280" cy="87" r="4"/></g>
-     <g fill="currentColor"><circle cx="100" cy="72" r="3.3"/><circle cx="233" cy="87" r="3.3"/></g>
-     <g text-anchor="middle" font-size="15"><text x="16" y="95">Vin</text><text x="52" y="51">Rin</text><text x="159" y="15">Rf</text><text x="269" y="110">Vout</text></g></svg>`,
-    charging:schematic,
-    highpass:`<svg class="ld-circuit" viewBox="0 0 276 116" role="img" aria-label="输入串联电容后经电阻接地。高通输出取电阻两端。">
-      <g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 30H98M98 14V46M105 14V46M105 30H254M178 30V42l-7 4 14 8-14 8 14 8-14 8 7 4V95M166 95H190M171 101H185M175 107H181"/><circle cx="18" cy="30" r="4"/><circle cx="258" cy="30" r="4"/><circle cx="178" cy="30" fill="currentColor" r="2.7"/></g>
-      <g text-anchor="middle" font-size="15"><text x="22" y="55">Vin</text><text x="101" y="65">C</text><text x="203" y="68">R</text><text x="252" y="55">Vout</text></g></svg>`,
-    sallen:`<svg class="ld-circuit" viewBox="0 0 286 158" role="img" aria-label="输入串联两只相同电阻至跟随器同相端。电阻中点经 C1 接输出，同相端经 C2 接地。反相端直连输出。">
-      <g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
-        <path d="M14 68H26l4-7 7 14 7-14 7 14 7-14 4 7H96l4-7 7 14 7-14 7 14 7-14 4 7H171M171 49V111L224 80ZM178 68H188M183 63V73M178 92H188M224 80H272M171 92H161V125H236V80M78 68V24H142M142 12V36M150 12V36M150 24H250V80M145 68V91M132 91H158M132 99H158M145 99V131M133 131H157M137 137H153M141 143H149"/>
-        <circle cx="10" cy="68" r="4"/><circle cx="276" cy="80" r="4"/>
-      </g>
-      <g fill="currentColor"><circle cx="78" cy="68" r="3"/><circle cx="145" cy="68" r="3"/><circle cx="236" cy="80" r="3"/><circle cx="250" cy="80" r="3"/></g>
-      <g text-anchor="middle" font-size="15"><text x="14" y="91">Vin</text><text x="44" y="49">R</text><text x="114" y="49">R</text><text x="166" y="16">C₁</text><text x="118" y="103">C₂</text><text x="265" y="104">Vout</text></g>
-    </svg>`
-  }
   function plot({xt,yt,curves,dots=[],label}) {
     const lines=curves.map((fn,i)=>{
       let path=''
@@ -1077,30 +2648,27 @@ window.makeApplied=({fmt,stat,plot})=>{
   const demos={
     rc:{group:'滤波器设计',title:'RC 低通滤波器',question:'电阻加倍后，截止频率会怎样变化？',cfg:defs.rc,render:lowpass,
       chartTitle:'幅频响应',legends:['增益曲线','截止点','输入频率'],x:'频率 (Hz) · 对数刻度',y:'增益 (dB)',
-      preset:'把输入频率调至截止点',apply:s=>{s.f=Math.log10(fcOf(s))},formula:schematic+'f<sub>c</sub> = 1 / (2πRC)'},
+      preset:'把输入频率调至截止点',apply:s=>{s.f=Math.log10(fcOf(s))},formula:'f<sub>c</sub> = 1 / (2πRC)'},
     ...window.makeFilters(api),
     adc:{group:'采样与转换',title:'ADC 采样与量化',question:'怎样区分采样率不足和量化误差？',cfg:defs.adc,render:quantize,
       chartTitle:'采样与量化波形',legends:['模拟输入','量化保持值'],x:'时间 (ms) · 两个信号周期',y:'电压 (V)',
       preset:'观察混叠',apply:s=>{s.fs=s.fin*(s.fs<=2*s.fin?8:1.5)},formula:'Δ = 3.3 V / 2<sup>N</sup>',
       model:'输入范围 0–3.3 V。正弦信号的中心电压为 1.65 V，峰值幅度为 1.4 V。阶梯线取各量化区间的中点，保持至下一次采样。'},
     ...window.makeSampling(api),...window.makeElectronics(api),...window.makePhysics(api),...window.makeDigital(api),...window.makeProcess(api),...window.makeBench(api),
-    ...window.makeDigitalPlus(api),...window.makeRFPlus(api),...window.makeFabPlus(api),...window.makeApplied(api)
+    ...window.makeDigitalPlus(api),...window.makeRFPlus(api),...window.makeFabPlus(api),...window.makeApplied(api),...window.makeOptics(api),...window.makeComputer(api),...window.makePackaging(api)
   }
   const defaults=d=>Object.fromEntries(d.cfg.map(([k,,,,,v])=>[k,v]))
   const preview=new Map()
   // Generate each card's thumbnail from the same model as its interactive chart.
+  const scenes=window.makeScenes(api)
+  let active
+  function close(){active?.dispose();active=null}
   function thumb(id){
-    if(!preview.has(id)){
-      const d=demos[id],match=d.render(defaults(d)).plot.match(/<path class="ld-(line|contrast|stairs|alt)" d="([^"]+)"/g)||[]
-      const paths=match.map((v,i)=>{
-        const pts=v.split('d="')[1].slice(0,-1).split('L').filter((s,n,a)=>n%Math.max(1,Math.floor(a.length/110))===0||n===a.length-1)
-        return trace(pts.join('L'),['mini-main','mini-alt','mini-third'][i])
-      }).join('')
-      preview.set(id,`<svg class="mini-chart" viewBox="-4 -7 728 284" preserveAspectRatio="none" aria-hidden="true"><path d="M0 67H720M0 135H720M0 203H720M180 0V270M360 0V270M540 0V270" stroke="currentColor" opacity=".14" fill="none" vector-effect="non-scaling-stroke"/>${paths}</svg>`)
-    }
+    if(!preview.has(id))preview.set(id,scenes.thumb(id,defaults(demos[id])))
     return preview.get(id)
   }
   function open(el,id){
+    close()
     const d=demos[id],state=defaults(d),cfg=d.cfg
     el.classList.add('labdemo')
     el.innerHTML=`<section class="ld-shell">
@@ -1115,10 +2683,11 @@ window.makeApplied=({fmt,stat,plot})=>{
       <aside class="ld-options" aria-label="实验参数">
         <div class="ld-head"><h3>实验参数</h3><button type="button" class="ld-reset">重置</button></div>
         ${controls(cfg)}<button type="button" class="ld-preset">${d.preset}</button>
-        <div class="ld-model">${schemes[id]||''}<div>${d.formula}</div>${d.model?`<p>${d.model}</p>`:''}</div>
+        <div class="ld-model"><div>${d.formula}</div>${d.model?`<p>${d.model}</p>`:''}</div>
       </aside>
       <div class="ld-note" aria-live="polite"></div></section>`
     const $=sel=>el.querySelector(sel)
+    const current=active=scenes.attach(el,id,state)
     function render(){
       cfg.forEach(([k,,min,max,,,display])=>{
         const input=$('[data-key="'+k+'"]'),value=display(state[k])
@@ -1128,6 +2697,7 @@ window.makeApplied=({fmt,stat,plot})=>{
         $('[data-value="'+k+'"]').textContent=value
       })
       const result=d.render(state)
+      current.paint()
       $('.ld-chart').innerHTML=result.plot
       $('.ld-readings').innerHTML=result.readings
       $('.ld-note').innerHTML=result.note
@@ -1153,12 +2723,12 @@ window.makeApplied=({fmt,stat,plot})=>{
       keep.textContent='记录读数'
       keep.focus()
     }
-    $('.ld-reset').onclick=()=>{Object.assign(state,defaults(d));render()}
+    $('.ld-reset').onclick=()=>{Object.assign(state,defaults(d));current.reset();render()}
     $('.ld-preset').onclick=()=>{d.apply(state);render()}
     const switcher=document.getElementById('lab-switch')
     if(switcher)switcher.onchange=e=>{location.hash='#lab/'+e.target.value}
     render()
   }
-  window.labBench={...window.makeWorkshop({demos,thumb}),open,name:id=>demos[id].title}
+  window.labBench={...window.makeWorkshop({demos,thumb}),open,close,name:id=>demos[id].title}
 
 })();

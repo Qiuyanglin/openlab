@@ -9,11 +9,12 @@ window.makeWorkshop=({demos,thumb})=>{
     ['采样与转换','adc track sc ktc ladder'],
     ['频谱与性能','fft leakage enob walden']]],
   ['digital','数字设计',[
-    ['组合逻辑与 RTL','logic dgmux dgwidth pwm'],
+    ['组合逻辑与 RTL','logic dgmux dgwidth pwm ledmix'],
     ['功能验证','dgfault dgcover'],
     ['时序与状态','dff counter dgfsm'],
     ['采样与传输','dgdds dgdecim dglink'],
-    ['计算与能耗','power dgreuse dgroof']]],
+    ['计算与能耗','power dgreuse dgroof'],
+    ['缓存与计算架构','cacheline occupancy cpistall']]],
   ['rf','射频电路',[
     ['接收链与噪声','rfchain image friis rfyfactor'],
     ['网络测量与匹配','rlc rfvna match quarter rflnet'],
@@ -24,27 +25,34 @@ window.makeWorkshop=({demos,thumb})=>{
     ['时序优化','timing fanout pipeline'],
     ['互连与供电','wire irdrop stub']]],
   ['devices','半导体器件',[
-    ['PN 结与光电','diode junction solar pixel'],
+    ['PN 结与光电','diode junction solar pixel leddrive'],
     ['场效应管','mos moscv gm swing mismatch']]],
   ['fab','微纳工艺',[
     ['光刻与氧化','resist litho oxidation oxsplit'],
     ['图形转移与量测','etch liftoff stepheight'],
-    ['掺杂与堆叠','diffusion activate overlay stackrc'],
+    ['掺杂与激活','diffusion activate'],
+    ['层间互连','overlay stackrc'],
+    ['先进封装与组装','tsvreveal interposer padfit bgastrain'],
     ['工艺波动与良率','yield cdwindow bondyield']]],
   ['materials','材料表征',[
     ['光学与衍射','film bragg'],
     ['扫描与电学','pixelsize afm fourprobe']]],
   ['board','工程测试',[
     ['示波器与链路','probe rise eye'],
-    ['接口与电源','pullup shunt buck'],
-    ['传感与采样','bridge muxsettle'],
+    ['接口与电源','pullup shunt buck ledheat'],
+    ['传感与采样','bridge muxsettle proximity'],
     ['测试统计','repeat rare']]]
  ].map(([id,title,sub],i)=>({id,title,i,sub:sub.map(([name,keys])=>({name,keys:keys.split(' ')})),keys:sub.flatMap(([,keys])=>keys.split(' '))}))
  const ordered=tracks.flatMap(g=>g.keys)
  if(ordered.length!==new Set(ordered).size||ordered.length!==Object.keys(demos).length||ordered.some(k=>!demos[k]))throw Error('实验分区与目录不一致')
- const simple=new Set('charging invert rc highpass adc logic dff counter pwm power rlc match diode mos litho yield bragg afm probe rise pullup shunt tia ladder bridge repeat drcgap pipeline solar pixel pixelsize gaintrade drive dgmux dgwidth dgfault dgcover dgreuse rfchain rfvna rflnet resist oxsplit etch liftoff stepheight overlay'.split(' '))
+ const simple=new Set('ledmix leddrive proximity ledheat padfit charging invert rc highpass adc logic dff counter pwm power rlc match diode mos litho yield bragg afm probe rise pullup shunt tia ladder bridge repeat drcgap pipeline solar pixel pixelsize gaintrade drive dgmux dgwidth dgfault dgcover dgreuse rfchain rfvna rflnet resist oxsplit etch liftoff stepheight overlay'.split(' '))
  const level=k=>simple.has(k)?'入门':'进阶'
  const bindings={
+   tsvreveal:'tsvref001',bgastrain:'bgaref001',
+   interposer:'tsmc009 nycuc018 nvhw004',
+   cacheline:'armhw005 nvhw010 applehw001',occupancy:'nvhw002 nvhw006 applehw006',cpistall:'applehw009 armhw012 armhw011',
+   leddrive:'anos001 anos002 anos003',ledmix:'anos006 anos004 anos005',
+   proximity:'anos011 anos012 anos013',ledheat:'anos021 anos022 anos025',padfit:'anos026 anos028',
    tia:"max007 adim027 tim019",
    psrr:"adim044 max017 ssci06_04",
    ladder:"adim010 tim050 max008",
@@ -119,6 +127,11 @@ window.makeWorkshop=({demos,thumb})=>{
    pullup:'ti020 ti021 pcb01 stan002',shunt:'ti006 adi005 circuit10 tim027 tim028 tim029 tim030 tim031 tim039 max005',buck:'vis06 ti017 adi009 adi021 yt006 mit011 ti018 ti025 max017 max018 ssed19_01 ssed19_02 ssed22_01 ssci06_04'
  }
  const aliases={
+   tsvreveal:'TSV 硅通孔 通孔露出 背磨 减薄 刻蚀 3D 先进封装',bgastrain:'BGA 封装 焊点 剪切应变 热膨胀 热循环 CTE DNP',
+   interposer:'CoWoS HBM 台积电 TSMC 中介层 2.5D 先进封装 芯粒 堆栈 带宽',
+   cacheline:'CPU 缓存 Cache 访存 步长 数组 Arm',occupancy:'GPU occupancy 寄存器 线程 CUDA NVIDIA',cpistall:'CPU 流水线 CPI 分支预测 IPC Arm 苹果',
+   leddrive:'LED 欧司朗 OSRAM current',ledmix:'RGB LED 调光 混色',ledheat:'结温 热阻 热管理 LED OSRAM',
+   proximity:'接近传感器 光学 串扰 OSRAM',padfit:'贴装 吸嘴 透镜 组装',
    tia:"TIA 光电二极管 暗电流 运放",
    psrr:"PSRR 电源抑制 噪声 LDO",
    ladder:"R-2R DAC DNL 微分非线性",
@@ -190,6 +203,9 @@ window.makeWorkshop=({demos,thumb})=>{
      courseMap.get(id).push(k)
    }
  }
+ const appNotes=window.LIBRARY.items.filter(x=>x.noteLab)
+ const companions=window.LIBRARY.items.filter(x=>x.companion)
+ for(const x of [...appNotes,...companions])courseMap.set(x.id,[x.noteLab||x.companion])
  const labLink=k=>`<a href="#lab/${k}">${demos[k].title} →</a>`
  const related=keys=>keys?.length?`<div class="lab-jump"><strong>站内实验</strong>${keys.map(labLink).join('')}</div>`:''
  const jump=id=>related(courseMap.get(id)?.slice(0,3))
@@ -219,7 +235,7 @@ window.makeWorkshop=({demos,thumb})=>{
    if(!matching.length)return ''
    return related(matching.slice(0,3))
  }
- const sample={analog:['invert','sallen','adc'],digital:['dgmux','dgfault','dgfsm'],rf:['rfvna','rfphase','rfarray'],eda:['timing','wire','irdrop'],devices:['diode','mos','swing'],fab:['resist','etch','overlay'],materials:['bragg','afm','fourprobe'],board:['eye','bridge','buck']}
+ const sample={analog:['invert','sc','adc'],digital:['dgmux','dgfsm','ledmix'],rf:['rfvna','rfphase','rfarray'],eda:['timing','wire','irdrop'],devices:['diode','mos','swing'],fab:['resist','etch','interposer'],materials:['bragg','afm','fourprobe'],board:['eye','proximity','buck']}
  function gallery(group,E){
    const legacy={'滤波器设计':'analog','采样与转换':'analog','模拟与器件':'analog','数字与射频':'digital'}
    const g=byArea(group)||byArea(Object.hasOwn(legacy,group)?legacy[group]:'')
@@ -260,10 +276,16 @@ window.makeWorkshop=({demos,thumb})=>{
  function page(id,group,index,E){
    if(!ordered.includes(id))return gallery(group,E)
    const d=demos[id],g=d.section,reading=index.get(d.ref),i=g.keys.indexOf(id)
+   const relatedNotes=appNotes.filter(x=>x.noteLab===id)
+   const references=relatedNotes.length?`<section class="bench-notes panel"><h2>配套应用笔记</h2>${relatedNotes.map(x=>
+    `<a href="#read/${x.id}/lab/${id}"><b>${E(x.title)}</b><span>${E(x.by.split(' · ')[0])} · ${x.lang} · ${x.ext}</span></a>`).join('')}</section>`:''
+   const courses=companions.filter(x=>x.companion===id&&x.id!==reading.id)
+   const relatedCourses=courses.length?`<section class="bench-notes bench-courses panel"><h2>配套课程与技术资料</h2>${courses.map(x=>
+    `<a href="#read/${x.id}/lab/${id}"><b>${E(x.title)}</b><span>${E(x.by.split(' · ')[0])} · ${x.lang}${x.requiresYT?' · 视频可能需 VPN':''}</span></a>`).join('')}</section>`:''
    const next=i+1<g.keys.length?`<a href="#lab/${g.keys[i+1]}">下一个实验 · ${demos[g.keys[i+1]].title} →</a>`:`<a href="${areaLink(g)}">返回${g.title}实验 →</a>`
    return `<section class="bench-detail"><div class="crumb"><a href="#lab">互动实验</a><i>/</i><a href="${areaLink(g)}">${g.title}</a><i>/</i>${d.theme.name}</div>
     <div class="bench-title"><h1>${d.title}</h1><select id="lab-switch" aria-label="切换实验"><option disabled selected value="">切换实验</option>${tracks.map(t=>`<optgroup label="${t.title}">${t.keys.map(k=>`<option value="${k}">${demos[k].title}</option>`).join('')}</optgroup>`).join('')}</select></div>
-    <p class="lead">${d.question}</p><div id="demo"></div><div class="bench-end"><a href="#read/${reading.id}">配套学习 · ${E(reading.title)} →</a>${next}</div></section>`
+    <p class="lead">${d.question}</p><div id="demo"></div><div class="bench-end"><a href="#read/${reading.id}${reading.companion||reading.noteLab?'/lab/'+id:''}">配套学习 · ${E(reading.title)} →</a>${next}</div>${references}${relatedCourses}</section>`
  }
  return {page,related,jump,topic,bind,resultsFor,count:ordered.length}
 }
