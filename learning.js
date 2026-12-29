@@ -114,3 +114,111 @@ window.setupLearning=({items,index,icon,E,link,row,saveBtn})=>{
  }
  return {conference,banner,isReading,reader,route,youtubeURL}
 }
+
+/* Stages keep their own progress keys so inserting a lesson never moves a check mark. */
+window.setupStudy=({routes,index,E,icon,list,resourceRow})=>{
+ const levels=['入门','提高','进阶']
+ const keyOf=(r,s)=>r.id+s.key
+ const url=(r,s)=>'#path/'+r.id+'/'+s.key
+ const routeFor=id=>routes.find(r=>r.id===id)
+ const stageFor=(r,key)=>r.steps.find(s=>s.key===key)||r.steps[0]
+ const digits=n=>String(n).padStart(2,'0')
+ const ticks=(r,s)=>`<span class="step-index" data-tick="${keyOf(r,s)}">${digits(r.steps.indexOf(s)+1)}</span>`
+ function back(id,key){
+   const r=routeFor(id),step=r?.steps.find(s=>s.key===key)
+   return step?`<a class="path-back" href="${url(r,step)}">← 返回${E(r.name)} · ${E(step.title)}</a>`:''
+ }
+ function page(id,key){
+   const r=routeFor(id)
+   if(!r)return ''
+   const s=stageFor(r,key),i=r.steps.indexOf(s)
+   const all=r.steps.length,trail='/path/'+id+'/'+s.key
+   const cards=ids=>ids.map(k=>resourceRow(index.get(k),trail)).join('')
+   const further=['入门','进阶'].map(level=>{
+     const entries=s.extra.filter(k=>index.get(k).level===level)
+     return entries.length?`<section class="study-more"><h3>${level} · ${entries.length} 项</h3>${cards(entries)}</section>`:''
+   }).join('')
+   const groups=levels.map(level=>[level,r.steps.filter(x=>x.level===level)])
+   const nav=groups.map(([level,steps])=>`<div><h3>${level}</h3>${steps.map(step=>
+     `<a href="${url(r,step)}" ${s===step?'aria-current="step"':''}>${ticks(r,step)}<span>${E(step.title)}</span></a>`).join('')}</div>`).join('')
+   const options=groups.map(([level,steps])=>`<optgroup label="${level}">${steps.map(step=>
+     `<option value="${step.key}" ${s===step?'selected':''}>${digits(r.steps.indexOf(step)+1)}　${E(step.title)}</option>`).join('')}</optgroup>`).join('')
+   const labName=k=>E(window.labBench.name(k))
+   return `<div class="crumb"><a href="#paths">学习路线</a><i>/</i>${E(r.name)}</div>
+   <div class="study-heading"><div><h1>${E(r.name)}</h1><p>${E(r.goal)}</p></div>
+    <div class="study-total"><span aria-live="polite"></span><progress max="${all}" value="0" aria-label="学习进度"></progress></div>
+   </div>
+   <div class="study" data-route="${r.id}">
+    <aside class="stage-nav panel" aria-label="路线目录">${nav}</aside>
+    <label class="stage-select"><span>切换阶段</span><select id="stage-select">${options}</select></label>
+    <div class="stage">
+     <section class="study-intro panel">
+      <div class="step"><b>${s.level}　·　第 ${i+1} 阶段</b><label><input type="checkbox" data-progress="${keyOf(r,s)}"> 已完成</label></div>
+      <h2>${E(s.title)}</h2><p>${E(s.task)}</p>
+      <h3 class="study-part">核心资料</h3>
+      <div class="study-core">${cards(s.read)}</div>
+      ${s.extra.length?`<details class="study-extra"><summary>延伸阅读 · ${s.extra.length} 项 ${icon('plus',17)}</summary>${further}</details>`:''}
+     </section>
+     <section class="study-practice panel">
+      <div class="practice-head"><h2>互动实验</h2><a class="txt" data-lab-full href="#lab/${s.labs[0][0]}">独立打开 ↗</a></div>
+      ${s.labs.length>1?`<div class="practice-tabs" role="group" aria-label="本阶段实验">${s.labs.map(([k],j)=>`<button type="button" aria-pressed="${j===0}" data-practice="${k}">${labName(k)}</button>`).join('')}</div>`:`<h3 class="practice-name">${labName(s.labs[0][0])}</h3>`}
+      <p class="practice-task" aria-live="polite"></p>
+      <div id="practice"></div>
+     </section>
+     <section class="study-quiz panel">
+      <h2>阶段自测</h2><p>${E(s.check)}</p>
+      <details><summary><span>查看解析</span><span>收起解析</span>${icon('plus',16)}</summary><p>${E(s.answer)}</p></details>
+     </section>
+     <div class="study-next">
+       <a class="txt" href="${i?url(r,r.steps[i-1]):'#paths'}">← ${i?'上一阶段':'全部路线'}</a>
+       <a class="btn" id="step-forward" href="${i+1<all?url(r,r.steps[i+1]):'#paths'}">${i+1<all?'下一阶段':'返回路线'} →</a>
+     </div>
+    </div>
+   </div>`
+ }
+ function update(){
+   const element=document.querySelector('.study[data-route]')
+   if(!element)return
+   const r=routeFor(element.dataset.route),progress=new Set(list('progress'))
+   const done=r.steps.filter(s=>progress.has(keyOf(r,s))).length
+   document.querySelector('.study-total progress').value=done
+   document.querySelector('.study-total span').textContent=`已完成 ${done} / ${r.steps.length} 个阶段`
+   const box=element.querySelector('[data-progress]')
+   box.checked=progress.has(box.dataset.progress)
+   const forward=element.querySelector('#step-forward')
+   const last=forward.hash==='#paths'
+   forward.textContent=box.checked?(last?'返回路线 →':'下一阶段 →'):(last?'完成并返回路线 →':'完成并继续 →')
+   element.querySelectorAll('[data-tick]').forEach((tag,i)=>{
+     const checked=progress.has(tag.dataset.tick)
+     tag.textContent=checked?'✓':digits(i+1)
+     tag.closest('a').classList.toggle('is-done',checked)
+     const option=element.querySelector('select').options[i]
+     option.textContent=(checked?'✓ ':digits(i+1)+'　')+r.steps[i].title
+   })
+ }
+ function bind(id,key){
+   const r=routeFor(id)
+   if(!r)return
+   const s=stageFor(r,key)
+   const pane=document.querySelector('.study-practice')
+   const buttons=pane.querySelectorAll('[data-practice]')
+   function play(k){
+     const lab=s.labs.find(pair=>pair[0]===k)
+     if(!lab)return
+     for(const btn of buttons)btn.setAttribute('aria-pressed',String(btn.dataset.practice===k))
+     pane.querySelector('.practice-task').textContent=lab[1]
+     pane.querySelector('[data-lab-full]').href='#lab/'+k
+     window.labBench.open(pane.querySelector('#practice'),k)
+   }
+   for(const btn of buttons)btn.onclick=()=>{if(btn.getAttribute('aria-pressed')!=='true')play(btn.dataset.practice)}
+   document.querySelector('#stage-select').onchange=e=>{location.hash=url(r,stageFor(r,e.target.value))}
+   document.querySelector('#step-forward').onclick=e=>{
+     if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return
+     const box=document.querySelector('[data-progress]')
+     if(!box.checked)box.click()
+   }
+   update()
+   play(s.labs[0][0])
+ }
+ return {page,back,bind,update}
+}

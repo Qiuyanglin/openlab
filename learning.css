@@ -100,3 +100,112 @@
 .row .vpn-tag{font-size:12px;padding:1px 6px;line-height:1.6;border-radius:4px;background:#fff3dd;color:#84520d;vertical-align:1px;white-space:nowrap;margin-left:7px;letter-spacing:0}
 .paper .actions:empty{display:none}
 @media(max-width:600px){.watch-note{font-size:13px;gap:4px 12px}.row .vpn-tag{font-size:11px}}
+
+/* Guided study. The same laboratory renderer is shared with the workshop. */
+.route-count{font-size:13px;font-weight:400}
+.path-back{display:inline-block;margin-bottom:16px;font-weight:600;color:var(--blue)}
+.study-heading,.study-next,.practice-head,.stage-select{display:flex;align-items:center;justify-content:space-between;gap:20px}
+.study-heading{margin-bottom:26px}
+.study-heading p,.study-intro>p,.practice-task,.study-quiz>p{margin-top:8px;line-height:1.75;color:#475f7e}
+.study-heading p{max-width:770px}
+.study-total{width:205px;flex-shrink:0;font-size:14px;color:#425b79}
+.study-total progress{display:block;width:100%;height:7px;appearance:none;border:none;background:#dfe8f6;border-radius:20px;margin-top:8px;overflow:hidden}
+.study-total progress::-webkit-progress-bar{background:#dfe8f6}
+.study-total progress::-webkit-progress-value{background:var(--blue);border-radius:20px}
+.study-total progress::-moz-progress-bar{background:var(--blue)}
+.study{display:grid;grid-template-columns:clamp(244px,24vw,300px) minmax(0,1fr);align-items:start;gap:clamp(18px,2.4vw,32px)}
+.stage-nav{position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto;padding:16px 13px 20px;scrollbar-width:thin}
+.stage-nav>div+div{margin-top:12px}
+.stage-nav h3{margin:4px 12px 7px;font-size:14px;font-weight:600;color:var(--muted)}
+.stage-nav a{display:flex;align-items:center;gap:10px;font-size:15px;line-height:1.5;padding:10px 12px;border-radius:8px}
+.stage-nav a:hover{background:#f6f9ff}
+.step-index{font:600 13px/1.5 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums;width:21px;text-align:center;flex:none;color:#627794}
+.stage-nav a[aria-current]{background:#eaf2ff;font-weight:600;color:#154fb7}
+.stage-nav a[aria-current] .step-index{color:inherit}
+.stage-nav a.is-done .step-index{color:#087563}
+.stage-select{display:none}
+.study .stage{min-width:0;padding:0;display:grid;gap:20px}
+.study .panel:not(.stage-nav){padding:clamp(18px,2.3vw,30px)}
+.study-intro .step{margin-bottom:8px;font-size:14px}
+.study-intro label{color:var(--muted)}
+.study-intro input{margin:0 3px 0 0}
+.study-intro h2{font-size:clamp(22px,2.1vw,27px)}
+.study-part{font-size:16px;margin-top:21px;padding-top:18px;border-top:1px solid var(--edge)}
+.study .row>a{padding:13px 0;gap:12px}
+.study .row p{margin:3px 0 0;font-size:13px}
+.study .row h3{font-size:16px}
+.study .row .tile{width:36px;height:36px}
+.study .row .tile svg{width:19px}
+.study .study-extra,.study-quiz details{margin:0}
+.study .study-extra{border-top:1px solid var(--edge)}
+.study .study-extra summary,.study-quiz summary{padding:13px 0 0;font-size:14px;justify-content:flex-start;gap:8px;width:fit-content;color:var(--blue)}
+.study summary svg{color:inherit}
+.study-extra[open] summary{margin-bottom:7px}
+.study-extra .row>a{padding-block:12px}
+.study-more>h3{font-size:14px;color:#516c8f;background:#f3f7fd;padding:6px 12px;border-radius:6px;margin:12px 0 0}
+.study .study-more .tile{display:none}
+.practice-head a{font-size:14px}
+.practice-tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:16px}
+.practice-tabs button{font-size:14px;padding:7px 12px;border:1px solid var(--edge);border-radius:8px}
+.practice-tabs button:hover{color:var(--blue)}
+.practice-tabs button[aria-pressed=true]{color:#1454c3;background:#edf4ff;border-color:#acc8f5;font-weight:600}
+.practice-name{font-size:17px;margin-top:14px;color:#184d9d}
+.study .practice-task{font-size:15px;margin:10px 0 17px}
+.study .ld-graph,.study .ld-options,.study .ld-note{padding:18px}
+.study .ld-head h3{font-size:16px}
+.study .ld-key{gap:7px 13px}
+.study .ld-shell{box-shadow:none;border-radius:11px}
+.study .ld-note{font-size:15px}
+.study .ld-readings strong{font-size:clamp(15px,1.3vw,19px)}
+.study .ld-readings span{font-size:13px}
+.study .ld-plot span{font-size:12px}
+.study-quiz details summary span:nth-child(2),.study-quiz details[open] summary span:first-child{display:none}
+.study-quiz details[open] summary span:nth-child(2){display:inline}
+.study-quiz details p{margin-top:12px;background:#f3f7fd;color:#23436d;border-radius:9px;padding:15px 18px;font-size:15px}
+.study-next{margin:2px 0;font-size:15px}
+.study-next .btn{font-size:15px;padding-inline:20px}
+@media(min-width:851px) and (max-width:1150px){
+ .study .ld-shell{grid-template-columns:minmax(0,1fr)}
+ .study .ld-options{border-left:0;border-top:1px solid var(--ld-rule)}
+ .study .ld-chart{min-height:215px}
+}
+@media(max-width:930px){
+ .study{grid-template-columns:minmax(0,1fr);gap:14px}
+ .stage-nav{display:none}
+ .stage-select{display:flex;gap:12px;font-size:14px;color:var(--muted)}
+ .stage-select span{white-space:nowrap}
+ .stage-select select{color:var(--ink);font-size:15px;min-width:0;flex:1}
+ .study-total{width:160px}
+ .study-heading{margin-bottom:20px}
+}
+@media(max-width:760px){
+ .route-count{display:none}
+ .study-heading{align-items:flex-start;flex-direction:column;gap:13px}
+ .study-heading p{font-size:15px}
+ .study-total{display:flex;align-items:center;gap:12px;width:100%;font-size:13px}
+ .study-total progress{flex:1;margin:0}
+ .study .stage{gap:15px}
+ .study .row h3{font-size:15px}
+ .study .ld-graph,.study .ld-options,.study .ld-note{padding:15px}
+ .study .ld-plot span{font-size:11px}
+ .study .ld-readings strong{font-size:14px}
+ .study .ld-readings span{font-size:12px}
+ .study .ld-key{font-size:12px}
+ .study .step{font-size:13px}
+ .practice-tabs button{font-size:13px;padding:6px 9px}
+}
+@media(max-width:520px){
+ .study .panel:not(.stage-nav){padding:16px}
+ .study .stage h2{font-size:19px}
+ .study .study-intro h2{font-size:21px}
+ .study .step label{white-space:nowrap}
+ .study .ld-graph,.study .ld-options,.study .ld-note{padding:13px}
+ .study .ld-plot span{font-size:10px}
+ .study .ld-chart{margin-inline:30px 12px}
+ .study .ld-head h3{font-size:15px}
+ .study .ld-note,.study .ld-model{font-size:14px}
+ .study .ld-readings strong{font-size:13px}
+ .study .ld-readings span{font-size:11px}
+ .study .study-intro>p,.study .study-quiz>p{font-size:15px}
+ .study-next .btn{font-size:14px;padding-inline:13px}
+}

@@ -5,50 +5,7 @@ const E=s=>String(s??'').replace(/[<>"'&]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt
 const U=s=>encodeURIComponent(s||''),decode=s=>{try{return decodeURIComponent(s||'')}catch{return ''}}
 const svg=(d,n=20,v=24)=>`<svg width="${n}" height="${n}" viewBox="0 0 ${v} ${v}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
 const icon=(k,n)=>svg(({search:'<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>',book:'<path d="M12 6Q6 2 2 5v15q5-3 10 0 5-3 10 0V5q-5-3-10 1v14"/>',save:'<path d="M5 4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17l-7-4-7 4z"/>',play:'<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 9v6l5-3z" fill="currentColor"/>',doc:'<path d="M5 2h10l4 4v16H5zM14 2v5h5M9 12h6M9 16h6"/>',menu:'<path d="M3 6h18M3 12h18M3 18h18"/>',lab:'<path d="M8 3h8M10 3v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8"/>',check:'<path d="m4 12 5 5L20 6"/>',list:'<path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/>',new:'<path d="M14 4h6v6M20 4l-9 9M9 5H4v15h15v-5"/>',plus:'<path d="M12 5v14M5 12h14"/>'})[k],n)
-const routes=[
- {id:'analog',name:'模拟电路',tone:'blue',brief:'从 MOS 管到运放稳定性',goal:'完成一次闭环放大器的仿真，能用频域和时域结果解释输出波形。',steps:[
- ['认识晶体管与放大器','用一张草图标出输入、输出和静态工作点。',['e01','l06']],
- ['搭建第一张原理图','设置输入源和负载，保留工作点、增益曲线与仿真条件。',['l01','circuit05','vlsi028','a29','a30','a18']],
- ['看懂反馈与环路稳定性','对比不同负载的环路增益和阶跃响应，标注振铃与稳定时间。',['e02','mit009','a19','a20']],
- ['从噪声读到精度预算','用一句话说明参考源的噪声与驱动能力怎样限制 ADC 性能。',['ti004','adi002','l04','a01','a33','a34']]]},
- {id:'digital',name:'数字设计',tone:'teal',brief:'从逻辑门到 Verilog 验证',goal:'做一个二选一多路选择器，能用真值表检查 RTL 仿真结果。',steps:[
- ['用真值表描述逻辑','分别画出选择信号为 0 和 1 时的数据路径。',['d01']],
- ['把电路写成 Verilog','在模块接口上明确输入输出，用组合逻辑写出选择关系。',['d02','cn02','zh005']],
- ['在线验证模块','先跑通一个简单模块，再试着写出上一步的电路，检查所有输入组合。',['d03','zh008']],
- ['加入时钟与状态','用时序图解释一个寄存器在上升沿前后保存的值。',['d04','design02','vlsi002','mit002']]]},
- {id:'rf',name:'射频电路',tone:'violet',brief:'从 S 参数到阻抗匹配',goal:'读懂一张双端口网络的测量图，用史密斯圆图解释阻抗匹配。',steps:[
- ['画出接收机信号链','在框图上标明天线、滤波器、低噪声放大器与混频器。',['r01']],
- ['读懂网络分析仪','标出端口激励方向，比较同一频点的 S11 与 S21。',['r02','design09']],
- ['练习史密斯圆图','分别标出开路、短路和匹配点，观察反射系数的变化。',['r03']],
- ['分析匹配与噪声','选一张放大器电路图，区分设计中的匹配条件和噪声目标。',['r04','ucb005','adi010']]]},
- {id:'fab',name:'微纳工艺',tone:'orange',brief:'从光刻到薄膜表征',goal:'为同一个图形画出几道工艺后的截面，选择能验证推断的表征方法。',steps:[
- ['认识光刻图形','画出曝光和显影后的胶层，标清需要保留的区域。',['e03','zh014','stan012','p07','p08']],
- ['理解沉积与图形转移','对照刻蚀和剥离两条路线，指出沉积方向如何影响边缘。',['e04','p01','p02','p05','p06']],
- ['从截面选择测量方法','分别为厚度、表面形貌与材料组成各选一种测量方式。',['nano07','m01','m04','m05']],
- ['判断退火前后的差异','列出方阻变化的两种可能解释和需要补测的物理量。',['stan013','nano05','p09','p11','m07']]]},
- {id:'board',name:'工程测试',tone:'teal',brief:'从原理图到 PCB 测试',goal:'把电路画清楚，检查回流路径，为第一轮测试列出可复现的记录表。',steps:[
- ['统一原理图表达','画一张带有输入、输出、电源和参考方向的电路图。',['l03','a64','a65','a66']],
- ['规划板级走线','选择合适的板层，画出信号与回流的完整路径。',['l02','circuit07','a55','a56','a57','a59']],
- ['准备验证记录','列出测量对象、输入范围、仪器和判定标准，记录版本与异常。',['circuit10','ti024','adi021','a60','a61']]]},
- {id:'eda',name:'EDA 与版图',tone:'orange',brief:'VLSI 从 RTL 到版图验证',goal:'从 CMOS 单元开始，完成一次数字芯片设计流程分析，读懂面积、功耗和时序报告。',steps:[
- ['梳理物理设计流程','从输入网表开始，标出布局、时钟树和布线的先后次序。',['zh001','mit001','eda01','yt016','design05']],
- ['绘制一个标准单元','在反相器版图里找出栅极、接触孔和电源轨。',['eda04','vlsi003','vlsi024','a47']],
- ['检查间距与时序','记录一条宽度或间距规则，再画出一条寄存器间的时序路径。',['eda03','eda02','vlsi017','a49']],
- ['实现一个处理器模块','对照两级 MIPS 实验，将同一份 RTL 经过功能验证、综合和布局布线，比较各阶段的输出。',['mit003','vlsi006','vlsi004','eda05']],
- ['复核时钟、供电和互连','从时钟树报告选一条路径，再对照布线寄生和供电压降，整理一页设计复核记录。',['vlsi020','vlsi021','vlsi022','a52']]]},
- {id:'devices',name:'半导体器件',tone:'violet',brief:'从 PN 结到 MOS 电容',goal:'用能带和载流子分布解释偏置如何改变器件的特性曲线。',steps:[
- ['画出平衡时的能带','标明费米能级和耗尽区，区分扩散与漂移。',['nano09','nano10','zh011']],
- ['改变 PN 结偏置','比较正、反向偏置下耗尽区的宽度，在光伏特性曲线上寻找最大功率点。',['nano11','cn04']],
- ['解释一条 C–V 曲线','在图上标注积累、耗尽和反型，并说明测量频率的作用。',['nano12','mit018','ucb014']]]},
- {id:'materials',name:'材料表征',tone:'teal',brief:'从显微图像到晶体结构',goal:'给定一个样品，选出能够回答研究问题的测量方式。',steps:[
- ['选择观察尺度','列出要看的结构与预期大小，区分形貌和成分。',['nano05','m01','m05']],
- ['对比两种显微镜','调整虚拟仪器，对照电子束和扫描探针形成的图像。',['nano07','nano08','mit028','m03']],
- ['从衍射峰看结构','比较两组衍射数据，记录峰位和强度的差别。',['nano06','cn07','m02']]]},
- {id:'paper',name:'论文精读',tone:'blue',brief:'从研究问题到电路证据',goal:'用一页笔记说明一篇论文提出了什么问题、怎样验证、还留下什么限制。',steps:[
- ['选题与精读','挑一篇笔记，先辨认它讨论的设计目标，再写出一条验证问题。',['l04','a06','a08','a16']],
- ['拆开阅读关键图表','重画一幅关键框图，在每条信号旁写下含义和单位。',['l03','a10','a11','a13']],
- ['记录出处和贡献','在引用旁补充作者、年份和图号，把自己的判断与原文结论分开。',['l05','a67','a69','a70']]]}
-]
+const routes=window.LIBRARY.routes
 const questions=[
  ['相位裕度看起来正常，为什么阶跃响应还有振铃？','先确认环路分析与瞬态仿真的输入共模、负载、反馈配置是否相同。减小阶跃幅度，再比较波形，区分小信号响应和压摆率限制。全差分电路还要对照主环路与共模反馈环路。',['e02','l01','a18','a19','a20']],
  ['光刻后，怎样判断问题出在胶层还是后续工艺？','把显影后和图形转移后的同一位置分开记录。先看胶开口有没有残留、侧壁轮廓是否合适，再对照沉积方向或刻蚀后的截面。只看最后一张俯视图，很难定位缺陷出现的步骤。',['e03','e04','p07','p01','p05','p02']],
@@ -88,8 +45,11 @@ function smallArt(id){
  return `<svg class="sketch" viewBox="0 0 96 80" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${html}</svg>`
 }
 function pathCard(r){
- const done=r.steps.filter((s,j)=>list('progress').includes(r.id+j)).length
- return `<a class="route ${r.tone}" href="#path/${r.id}">${smallArt(r.id)}<h3>${r.name}</h3><p>${r.brief}</p><small>${icon('list',16)} ${done?`已完成 ${done}/${r.steps.length}`:`${r.steps.length} 个阶段`}</small></a>`
+ const progress=new Set(list('progress'))
+ const done=r.steps.filter(s=>progress.has(r.id+s.key)).length
+ const next=done&&r.steps.find(s=>!progress.has(r.id+s.key))
+ const experiments=new Set(r.steps.flatMap(s=>s.labs.map(([id])=>id))).size
+ return `<a class="route ${r.tone}" href="#path/${r.id}${next?'/'+next.key:''}">${smallArt(r.id)}<h3>${r.name}</h3><p>${r.brief}</p><small>${icon('list',16)} ${done?`已完成 ${done}/${r.steps.length}`:`${r.steps.length} 个阶段`}<span class="route-count"> · ${experiments} 个实验</span></small></a>`
 }
 
 const topics=[
@@ -124,10 +84,11 @@ function extras(){
  return `<div class="extras">${['科研通识',...(local?['校园生活']:[])].map(name=>`<a href="#library//${U(name)}">${name} <span>${items.filter(x=>field(x)==name).length}</span></a>`).join('')}${markedSource?`<a href="#library/${U(markedSource.stamp)}">${E(markedSource.stamp)} <span>${items.filter(x=>x.stamp===markedSource.stamp).length}</span></a>`:''}<a href="#qa">科研问答</a><a href="#library">浏览全部资源</a></div>`
 }
 const typeIcon=x=>x.kind=='动手实验'?'lab':x.kind=='系统课程'?'book':x.ext=='视频'?'play':x.kind=='开源工具'?'list':'doc'
-function row(x){
+const row=x=>resourceRow(x)
+function resourceRow(x,trail=""){
  const meta=[current()[0]==='topic'?'':field(x),x.plenary?'视频讲解 · ISSCC '+x.plenary.year:x.kind,x.by,x.lang].filter(Boolean).map(part=>`<span>${E(part)}</span>`).join(' · ')
  const tone=({'系统课程':'blue','视频讲解':'violet','动手实验':'teal','开源工具':'orange'})[x.kind]||'blue'
- return `<div class="row"><a href="#read/${x.id}"><span class="tile ${tone}">${icon(typeIcon(x),21)}</span><div><h3>${E(x.title)}</h3><p>${meta}${learning.youtubeURL(x)?'<span class="vpn-tag">视频可能需 VPN</span>':''}</p></div></a>${saveBtn(x.id)}</div>`
+ return `<div class="row"><a href="#read/${x.id}${trail}"><span class="tile ${tone}">${icon(typeIcon(x),21)}</span><div><h3>${E(x.title)}</h3><p>${meta}${learning.youtubeURL(x)?'<span class="vpn-tag">视频可能需 VPN</span>':''}</p></div></a>${saveBtn(x.id)}</div>`
 }
 const selectOptions=(choices,current)=>choices.map(s=>`<option value="${E(s)}"${current==s?' selected':''}>${E(s)}</option>`).join('')
 const filtersIn=source=>kinds.filter(s=>source.some(x=>x.kind===s))
@@ -277,10 +238,7 @@ function home(){
 function intro(title,sub='',parent='首页',code='home'){
  return `<div class="crumb"><a href="#${code}">${parent}</a><i>/</i>${E(title)}</div><h1>${E(title)}</h1>${sub?`<p class="lead">${E(sub)}</p>`:''}`
 }
-function pathPage(r){
- const done=list("progress")
- return intro(r.name,r.goal,'学习路线','paths')+`<div class="study">${r.steps.map(([title,task,ids],i)=>`<section class="panel stage"><div class="step"><b>第 ${i+1} 阶段</b><label><input type="checkbox" data-progress="${r.id+i}" ${done.includes(r.id+i)?'checked':''}> 已完成</label></div><h2>${title}</h2><p>${task}</p>${rows(ids)}</section>`).join('')}</div><p class="hint">进度保存在当前浏览器。</p>`
-}
+const study=window.setupStudy({routes,index,E,icon,list,resourceRow})
 const flat=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/[\s，。·、：?？_\-]/g,'')
 function contribute(){
  return intro('参与共建','推荐一门课、一篇教程或一张能解释实验现象的图。只需准备链接和简短导读。')+
@@ -306,7 +264,7 @@ function about(){
 const current=()=>location.hash.slice(1).split('/').map(decode)
 function render(){
  let [k,id='',c='',f='',tag='',provider='']=current();k=k||'home'
- const active=k=='topic'?'areas':k=='path'?'paths':k=='isscc'||(k=='read'&&index.get(id)?.plenary)?'courses':k=='read'?'library':k
+ const active=k==='read'&&c==='path'?'paths':k=='topic'?'areas':k=='path'?'paths':k=='isscc'||(k=='read'&&index.get(id)?.plenary)?'courses':k=='read'?'library':k
  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash=='#'+active))
  $('#nav').classList.remove('show');$('.hamburger').setAttribute('aria-expanded','false')
  let view=''
@@ -314,10 +272,10 @@ function render(){
  else if(k=='isscc')view=learning.conference(id,c)
  else if(k=='areas')view=intro('专业分区','每个方向都从一门主课、一段视频和一个实验开始。')+topicGrid()+extras()
  else if(k=='topic'&&byId(id))view=startPage(byId(id),c,f)
- else if(k=='paths')view=intro('学习路线','从一个具体任务开始。每个阶段都有练习和可供对照的资料。')+`<div class="routes all">${routes.map(pathCard).join('')}</div>`
- else if(k=='path'){const r=routes.find(r=>r.id==id);if(r)view=pathPage(r)}
+ else if(k=='paths')view=intro('学习路线','按方向从入门学到进阶。每个阶段都有核心资料、互动实验和自测题，进度保存在当前浏览器。')+`<div class="routes all">${routes.map(pathCard).join('')}</div>`
+ else if(k=='path')view=study.page(id,c)
  else if(['saved','library','courses'].includes(k))view=filterLibrary(k,id,c,f,tag,provider)
- else if(k=='read'&&index.has(id))view=detailsFor(index.get(id))
+ else if(k=='read'&&index.has(id))view=(c==='path'?study.back(f,tag):'')+detailsFor(index.get(id))
  else if(k=='qa')view=intro('科研问答','按遇到的问题查找分析思路和对应资料。')+`<div class="panel">${questions.map((_,i)=>faq(i,i===0)).join('')}</div>`
  else if(k=='lab')view=window.labBench.page(id,c,index,E)
  else if(k=='contribute')view=contribute()
@@ -334,6 +292,7 @@ function render(){
   const mark=`<svg xmlns="http://www.w3.org/2000/svg" width="370" height="196"><text x="185" y="103" font-family="sans-serif" font-size="16" fill="#295184" fill-opacity="0.09" text-anchor="middle" transform="rotate(-24 185 103)">${E(index.get(id).stamp)}</text></svg>`
   $('.marked').style.setProperty('--stamp','url("data:image/svg+xml,'+U(mark)+'")')
  }
+ if(k==='path')study.bind(id,c)
  if(k=='lab'){if($('#demo'))window.labBench.open($('#demo'),id);else window.labBench.bind()}
  document.title=(root.querySelector('h1')?.textContent||'知识库')+' · FICS OpenLab'
 }
@@ -351,7 +310,7 @@ document.addEventListener('click',e=>{
  notify(on?'已加入我的收藏':'已取消收藏')}
 })
 document.addEventListener('change',e=>{
- if(e.target.matches('[data-progress]')){toggle('progress',e.target.dataset.progress);notify('已更新本机学习进度')}
+ if(e.target.matches('[data-progress]')){const done=toggle('progress',e.target.dataset.progress);study.update();notify(done?'已完成本阶段':'已取消完成标记')}
  if(e.target.matches('#category,#format,#scope,#provider'))filter()
  if(e.target.id=='refine'){const [,id,c='']=current();location.hash='#topic/'+id+'/'+U(c)+'/'+U(e.target.value)}
 })

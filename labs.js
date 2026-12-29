@@ -197,9 +197,10 @@
     })
     $('.ld-reset').onclick=()=>{Object.assign(state,defaults(d));render()}
     $('.ld-preset').onclick=()=>{d.apply(state);render()}
-    document.getElementById('lab-switch').onchange=e=>{location.hash='#lab/'+e.target.value}
+    const switcher=document.getElementById('lab-switch')
+    if(switcher)switcher.onchange=e=>{location.hash='#lab/'+e.target.value}
     render()
   }
-  window.labBench={...window.makeWorkshop({demos,thumb}),open}
+  window.labBench={...window.makeWorkshop({demos,thumb}),open,name:id=>demos[id].title}
 
 })();
