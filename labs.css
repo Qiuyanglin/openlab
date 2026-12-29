@@ -182,3 +182,14 @@
  .bench-detail .crumb i{margin:0 6px}
  .bench-detail .bench-title select{max-width:100%}
 }
+.labdemo .ld-actions{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px}
+.labdemo .ld-actions button{border:0;padding:4px 0;cursor:pointer;background:transparent;color:var(--ld-blue);font:inherit;font-size:.875rem}
+.labdemo .ld-actions .ld-clear{color:var(--ld-fade)}
+.labdemo .ld-actions button:hover{text-decoration:underline}
+.labdemo .ld-saved{margin-top:12px;background:#eff8f7;border-radius:10px;color:#0a645f;padding:12px;font-size:.8125rem;overflow-wrap:anywhere}
+.labdemo .ld-before{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.labdemo .ld-before strong{display:block;font-size:1rem}
+.labdemo .ld-settings{border-top:1px solid #cce5e2;padding-top:7px;margin-top:7px}
+.labdemo .ld-actions [hidden],.labdemo .ld-saved[hidden]{display:none}
+.labdemo .ld-control output{text-align:right}
+.labdemo .ld-control span,.labdemo .ld-control output,.labdemo .ld-model{overflow-wrap:anywhere}
