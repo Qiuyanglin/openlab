@@ -157,6 +157,7 @@ window.setupStudy=({routes,index,E,icon,list,resourceRow})=>{
      <section class="study-intro panel">
       <div class="step"><b>${s.level}　·　第 ${i+1} 阶段</b><label><input type="checkbox" data-progress="${keyOf(r,s)}"> 已完成</label></div>
       <h2>${E(s.title)}</h2><p>${E(s.task)}</p>
+      ${r.id==='fab'?'<a class="cf-study" href="#chip">从一片硅到一颗芯片 · 全流程动画 →</a>':''}
       <h3 class="study-part">核心资料</h3>
       <div class="study-core">${cards(s.read)}</div>
       ${notes.length?`<details class="study-extra study-notes"><summary>应用笔记 · ${notes.length} 项 ${icon('plus',17)}</summary>${cards(notes)}</details>`:''}

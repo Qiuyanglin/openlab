@@ -232,6 +232,7 @@ window.makeWorkshop=({demos,thumb})=>{
    if(!q.trim())return ''
    const group=tracks.find(g=>g.title===area)
    const matching=search(q,group)
+   if(/从一片硅|芯片制造|制造流程|芯片生产|流片流程|芯片全流程/.test(q))return window.openLabChip.banner()
    if(!matching.length)return ''
    return related(matching.slice(0,3))
  }
@@ -245,11 +246,13 @@ window.makeWorkshop=({demos,thumb})=>{
    return `<section class="workshop" data-section="${key}"><div class="bench-title"><h1>互动实验</h1>
    <div class="lab-filters"><input type="search" aria-label="搜索互动实验" placeholder="搜索实验，例如 FFT、光刻、运放" id="lab-query" maxlength="60">
    <select aria-label="实验难度" id="lab-level"><option value="">全部难度</option><option>入门</option><option>进阶</option></select></div></div>
+   ${!current||current.id==='fab'?window.openLabChip.banner():''}
    <div class="shelf"><aside class="bench-tabs" aria-label="按专业浏览"><a href="#lab" ${current?'':'aria-current="page"'}>全部方向<span>${ordered.length}</span></a>${links}</aside>
    <div class="lab-results">${listing(current,'','')}</div></div></section>`
  }
  function listing(g,q,stage){
    const visible=search(q,g,stage)
+   if(/从一片硅|芯片制造|制造流程|芯片生产|流片流程|芯片全流程/.test(q))return '<a class="cf-study" href="#chip">从一片硅到一颗芯片 · 全流程动画 →</a>'
    if(!visible.length)return `<div class="panel empty"><h3>当前条件下没有实验</h3><p>可以换个关键词或选择其他方向。</p><button class="txt" id="lab-clear">清除筛选</button></div>`
    const filtered=q.trim()||stage
    return (filtered?`<div class="match-stat" role="status">找到 ${visible.length} 个实验 <button class="txt" id="lab-clear">清除筛选</button></div>`:'')+

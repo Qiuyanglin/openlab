@@ -2535,6 +2535,628 @@ window.sceneAnalog=({scene,fmt,hz,blue,ink,teal,orange,muted,soft,mint,sand,grey
 }
 
 ;
+'use strict'
+// Plan view only. Both drawings use the same nets, with source on the left in the layout.
+// Width is the vertical active span crossed by the gate; length is its horizontal span.
+window.drawChipDesign=(kit,s,t,m)=>{
+  const {rect,line,dot,label,seq}=kit
+  const ink='#163457',blue='#185bc8',teal='#008777',orange='#c45319',muted='#54708c'
+  const paper='#fff',metal='#a6bed8',off='#7188a1',poly='#ffd1a7'
+  const high=Number(s.vin)===0, live=high?teal:blue, p=high?teal:off, n=high?off:blue
+  const number=x=>String(+Number(x).toFixed(2))
+  const um=x=>number(x)+' μm'
+  const phase=(a,b)=>Math.max(0,Math.min(1,(t-a)/(b-a)))
+  const fade=(a,svg)=>'<g opacity="'+a+'">'+svg+'</g>'
+  const tag=(x,y,str,c=ink,z=22)=>label(x,y,str,c,z)
+  const dashed='stroke-dasharray="6 6"'
+  // Moving beads indicate only a charging/discharging transient, not steady DC current.
+  const pathPulse=d=>{
+    const f=phase(.57,.975)
+    if(f===0||f===1)return ''
+    return fade(Math.min(1,8*f,8*(1-f)),line(d,paper,4.2,
+      'stroke-dasharray="2 24" stroke-dashoffset="'+(-208*f)+'"'))
+  }
+
+  // Logic-style MOS symbols: a separated gate plate and channel, with a bubble on PMOS.
+  const mos=(y,upper,on,c)=>{
+    const y0=y-30,y1=y+30
+    return line('M181 '+y0+'H148V'+y1+'H181',c,on?6:3)+
+      line('M148 '+(y0-6)+'V'+(y1+6),c,on?6:3)+
+      line('M131 '+(y0+1)+'V'+(y1-1),orange,4)+
+      (upper?dot(123,y,8,paper,orange):'')+
+      tag(265,y+(upper?-6:19),upper?'PMOS':'NMOS',c,23)+tag(265,y+(upper?20:45),on?'导通':'截止',c,21)+
+      tag(200,y0-4,upper?'S':'D',muted,18)+tag(200,y1+12,upper?'D':'S',muted,18)
+  }
+  const route=high?'M181 44V83H148V143H181V201H290V242':
+    'M290 242V201H181V258H148V318H181V360'
+  let diagram=tag(181,26,'VDD  '+number(s.vdd)+' V',ink,22)+
+    line('M151 42H211',ink,4)+line('M181 42V83M181 143V201',p,high?6:3)+
+    line('M181 201V258M181 318V360',n,high?3:6)+
+    line('M154 360H208M163 368H199M172 376H190',ink,3.4)+tag(181,402,'GND',ink,21)+
+    line('M115 113H82V288H131M68 201H82',orange,3.8)+dot(82,201,5,orange)+
+    tag(37,209,'A = '+(high?'0':'1'),orange,22)+
+    mos(113,true,high,p)+mos(288,false,!high,n)+
+    line('M181 201H290V242',live,6)+dot(181,201,6,live)+
+    tag(260,186,'Y = '+(high?'1':'0'),live,25)+
+    line('M267 242H313',live,4)+line('M267 253H313M290 253V266M275 266H305M282 273H298M287 280H293',ink,3)+
+    tag(241,253,'C<tspan dy="5" font-size="18">L</tspan>',ink,21)+pathPulse(route)
+  // Two distinct active regions, joined electrically only by metal. The common poly
+  // has a wider landing pad for the input contact in the field between the devices.
+  const scale=18,gate=557,len=scale*s.len,wp=2*s.ratio,wn=2
+  const left=gate-len/2,right=gate+len/2,pg=120,ng=298,source=473,drain=641
+  const gateAlpha=.12+.88*phase(.025,.25),viaAlpha=phase(.24,.45),wireAlpha=phase(.39,.61)
+  const well=rect(364,48,326,154,'#eefaf6',teal,9,dashed)+tag(403,72,'N 阱',teal,19)+
+    tag(408,338,'P 衬底',muted,19)
+  const active=(y,w,isP)=>{
+    const h=w*scale,c=isP?teal:blue
+    const a=rect(438,y-h/2,238,h,isP?'#beebdf':'#ccdefb',c)+
+      tag(405,y+8,isP?'P⁺':'N⁺',c,23)+tag(510,y+h/2+20,'S',c,19)+tag(604,y+h/2+20,'D',c,19)
+    // The W bracket is perpendicular to the indicated source-to-drain path.
+    return a+line('M696 '+(y-h/2)+'h14m-7 0v'+h+'m-7 0h14',ink,2.2)+
+      tag(750,y-3,isP?'Wₚ':'Wₙ',ink,21)+tag(750,y+22,um(w),c,20)
+  }
+  const gateShape=rect(left,55,len,278,poly,orange)+rect(542,205,30,30,poly,orange,2)
+  const lengthMark=tag(457,264,'L = '+um(s.len),orange,21)+
+    line('M'+(left-20)+' 257H'+left+'l-6 -4m6 4l-6 4M'+(right+20)+' 257H'+right+'l6 -4m-6 4l6 4',ink,2)
+  const contact=(x,y)=>rect(x-6,y-6,12,12,paper,ink,1)+rect(x-3,y-3,6,6,ink)
+  const taps=(x,y,count)=>seq(count,i=>contact(x,y+(i-(count-1)/2)*20))
+  const count=Math.floor((wp*scale-22)/20)+1,reach=10*(count-1)
+  const wiring=(d)=>line(d,muted,21)+line(d,metal,18)
+  const rails=rect(365,13,408,25,'#d8e6f4',muted,2)+rect(365,352,408,25,'#d8e6f4',muted,2)+
+    tag(414,33,'VDD',ink,19)+tag(414,372,'GND',ink,19)
+  const metalLayer=wiring('M473 30V'+(pg+reach)+'M473 298V360')+
+    wiring('M641 '+(pg-reach)+'V298M641 220H726')+
+    wiring('M408 220H557')+rails+tag(384,228,'A',orange,24)+tag(754,228,'Y',live,24)
+  const layoutPath=high?'M473 25V120H641V220H726':'M726 220H641V298H473V364'
+  const onPath=fade(phase(.48,.62),line(layoutPath,live,8)+pathPulse(layoutPath))
+  const contacts=taps(source,pg,count)+taps(drain,pg,count)+contact(source,ng)+
+    contact(drain,ng)+contact(gate,220)
+  const layout=well+active(pg,wp,true)+active(ng,wn,false)+fade(gateAlpha,gateShape+lengthMark)+
+    fade(wireAlpha,metalLayer)+onPath+fade(viaAlpha,contacts)+
+    tag(569,405,'有源区俯视示意，省略体接触',muted,19)
+  return diagram+line('M343 20V395','#d5e2ef',1.8)+layout
+}
+
+;
+'use strict'
+// A magnified plan view changes into a section through the two supply pads.
+// Die, loop and lead dimensions are illustrative. Electrical values come from the model.
+window.drawChipPackage=(kit,s,t,m)=>{
+  const {rect,line,dot,label,seq}=kit
+  const ink='#163457',blue='#185bc8',teal='#008777',orange='#c45319',muted='#54708c'
+  const gold='#efaf32',goldEdge='#a86008',copper='#df854b',metal='#b5cbe0',paper='#fff'
+  const phase=(a,b)=>Math.max(0,Math.min(1,(t-a)/(b-a)))
+  const ease=(a,b)=>{const u=phase(a,b);return u*u*(3-2*u)}
+  const group=(svg,attrs)=>'<g '+attrs+'>'+svg+'</g>'
+  const fade=(a,svg)=>a<=0?'':a>=1?svg:group(svg,'opacity="'+a+'"')
+  const move=(x,y,svg)=>group(svg,'transform="translate('+x+' '+y+')"')
+  const path=(d,fill,c='none')=>'<path d="'+d+'" fill="'+fill+'" stroke="'+c+'" stroke-width="2" stroke-linejoin="round"/>'
+  const text=(x,y,name,c=ink,z=22)=>label(x,y,name,c,z)
+  const callout=(x,y,d,txt,X,Y,c=muted)=>line('M'+x+' '+y+d,c,2)+dot(x,y,3.8,c)+text(X,Y,txt,ink)
+  const head=t<.23?'晶圆切割':t<.5?'固晶':t<.81?'引线键合':'塑封'
+  const half=135+4*(s.die-2),pad=400-half+27
+  let g=rect(30,18,6,24,blue,'none',3)+label(49,39,head,ink,24,'start')+
+    label(768,38,t<.26?'俯视 · 裸片放大':'剖面示意 · 仅画出两根电源引脚',muted,20,'end')
+
+  // The chosen die is bounded by two horizontal and two vertical saw streets.
+  if(t<.32){
+    const R=112+21*(s.wafer-150)/150,pitch=2*R*(m.pitch||s.die+.1)/s.wafer
+    const n=Math.floor(R/pitch+.5),h=pitch/2
+    const grid=seq(n*2,i=>{
+      const a=(i-n+.5)*pitch,k=Math.sqrt(Math.max(0,R*R-a*a))
+      return 'M'+a+' '+(-k)+'V'+k+'M'+(-k)+' '+a+'H'+k
+    })
+    let wafer=dot(0,0,R+5,'#e0eaf8',muted)+dot(0,0,R,'#789fc9')+
+      line(grid,'#deedf9',Math.min(1.3,pitch*.2))+
+      dot(0,R+3,4,paper)+rect(-h,-h,pitch,pitch,'#ffb45c',orange)
+    const cut=ease(0,.115),cross=ease(.115,.23),k=Math.sqrt(R*R-h*h),kerf=Math.min(2,pitch*.45)
+    wafer+=seq(2,i=>{
+      const a=i?h:-h,v=-k+2*k*cut,u=-k+2*k*cross
+      return (cut?line('M'+a+' '+(-k)+'V'+v,paper,kerf):'')+
+        (cross?line('M'+(-k)+' '+a+'H'+u,paper,kerf):'')+
+        (cut>0&&cut<1?dot(a,v,3,orange):cross>0&&cross<1?dot(u,a,3,orange):'')
+    })
+    wafer+=dot(0,0,Math.max(h+6,10),'none',orange)
+    const leader=line('M199 191L469 96M199 213L469 308',muted,1.9,'stroke-dasharray="6 6"')
+    g+=fade(1-ease(.215,.278),move(188,202,wafer)+leader+
+      text(188,384,'晶圆直径 '+s.wafer+' mm',ink)+text(575,384,'裸片边长 '+s.die+' mm',ink))
+    // The four squares are independent bond pads. Orange lines are isolated metal nets.
+    const magnified=rect(-106,-106,212,212,'#e4f0fe',blue,5)+
+      rect(-74,-28,62,56,'#a4cafa',blue,4)+rect(12,-28,62,56,'#8bdcc7',teal,4)+
+      line('M-77 -77V-54H-59V-9M77 -77V-54H59V-9M-77 77V60H-43V32M-43 60H43V32M77 77V45H97V-97H0V-9M-27 -9H27',orange,5)+
+      seq(2,j=>{const x=j?43:-43
+        return rect(x-7,-34,14,68,'#ffcb94',orange,2)+dot(x+(j?16:-16),-9,4,ink)+dot(x+(j?-16:16),-9,4,ink)
+      })+seq(4,j=>rect((j%2?77:-77)-12,(j<2?-77:77)-12,24,24,'#ffdf95',goldEdge,3))
+    const z=ease(.215,.32)
+    g+=fade(1-ease(.24,.32),group(magnified,'transform="translate('+(575-175*z)+' '+(202-47*z)+') scale('+(1+.25*z)+' '+(1-.8*z)+')"'))
+  }
+  if(t<=.26)return g
+
+  const attach=ease(.34,.495),shift=-74*(1-attach),mold=ease(.81,.985)
+  // Form the encapsulant behind the exposed section, leaving both external feet visible.
+  if(mold>0){
+    const y=330-255*mold,h=Math.min(23,Math.max(0,(260-y)/4)),w=(260-y-h)*.14
+    const outline='M117 330L91 260L'+(91+w)+' '+(y+h)+'Q'+(91+w)+' '+y+' '+(91+w+h)+' '+y+
+      'H'+(709-w-h)+'Q'+(709-w)+' '+y+' '+(709-w)+' '+(y+h)+'L709 260L683 330Z'
+    // The material front starts at the paddle and fills the full cavity upwards.
+    const shape=y>=260?'M117 330L'+(117-(330-y)*26/70)+' '+y+'H'+(683+(330-y)*26/70)+'L683 330Z':outline
+    g+=fade(Math.min(1,5*mold),path(shape,'#dbe8f6',muted)+
+      (y<224?line('M141 '+(y+7)+'H659','#f6fbff',5):'')+
+      (y<302?line('M139 322H661','#b6cbe2',4):''))
+  }
+  const frame=ease(.28,.36)
+  const lead=line('M25 317H57Q68 317 69 307L76 269Q79 253 94 253H192',ink,18)+
+    line('M25 317H57Q68 317 69 307L76 269Q79 253 94 253H192',metal,14)+
+    line('M95 249H192','#ecf5ff',3)+rect(130,241,51,5,'#fce5a2',goldEdge,2)
+  g+=fade(frame,lead+group(lead,'transform="translate(800 0) scale(-1 1)"')+
+    rect(216,294,368,17,metal,ink,3)+line('M220 299H580','#e9f4ff',3)+
+    rect(400-half,284,2*half,10,'#ffc28a',orange,2)+
+    text(89,386,'GND 引脚',ink)+text(711,386,'VDD 引脚',ink)+
+    line('M51 330V351H88V359M749 330V351H712V359',muted,2)+
+    callout(400-half+4,289,'H204V349H312V359','固晶胶',312,386,orange))
+
+  // The gates and body ties connect out of section, as in the metallization view.
+  // The two drains share an isolated Cu track. Each source goes to its own pad.
+  const die=rect(400-half,210,2*half,74,'#c7defa',blue,2)+
+    rect(405,210,half-12,58,'#b4e9dc',teal,6)+
+    rect(400-half,170,2*half,40,'#f8fbff',muted,1)+
+    seq(2,i=>{
+      const x=i?463:337,c=i?teal:blue
+      return rect(x-40,210,27,17,c,'none',3)+rect(x+13,210,27,17,c,'none',3)+
+        rect(x-13,205,26,5,'#ffd392',orange)+rect(x-11,196,22,9,c,'none',1)+
+        text(x,255,i?'pMOS':'nMOS',i?'#006155':'#134a9a',22)
+    })+
+    line('M310 210V185M364 210V185M436 210V185M490 210V185',muted,6)+
+    line('M364 185H436',orange,6)+
+    seq(2,i=>{
+      const x=i?800-pad:pad,source=i?490:310
+      return line('M'+x+' 168V185H'+source,orange,6)+
+        rect(x-20,160,40,10,copper,orange,2)+line('M'+(x-17)+' 161h34','#ffdf96',3)
+    })
+  const appear=ease(.26,.33)
+  g+=fade(appear,move(0,shift,die)+
+    fade(frame,callout(400+half-2,shift+273,'H596V349H485V359','硅裸片',485,386,blue)))
+  const nozzle=appear*(1-ease(.47,.52))
+  if(nozzle>0){
+    const y=170+shift
+    g+=fade(nozzle,rect(377,56,46,y-61,'#b9cddd',muted,3)+
+      rect(358,y-11,84,11,ink,'none',3)+line('M400 61V'+(y-14),'#e8f1fa',12))
+  }
+
+  // Partial cubic Bezier curves retain their actual endpoints as the capillary moves.
+  const thickness=4.4+(s.dia-18)*.29,rise=(s.wire-1)/3
+  const P=[pad,159],Q=[pad-8,104-52*rise],R=[180,117-43*rise],S=[156,241]
+  const lerp=(a,b,u)=>[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u]
+  const curve=u=>{
+    const a=lerp(P,Q,u),b=lerp(Q,R,u),c=lerp(R,S,u),d=lerp(a,b,u),e=lerp(b,c,u)
+    return [a,d,lerp(d,e,u)]
+  }
+  const bond=(a,b)=>{
+    if(t<a)return ''
+    const u=ease(a,b),[q,r,end]=curve(u),[x,y]=end
+    const d='M'+P+'C'+q+' '+r+' '+end
+    const tool=1-ease(b,b+.025)
+    return line(d,goldEdge,thickness+2)+line(d,gold,thickness)+line(d,'#fff0ae',thickness*.25)+
+      dot(P[0],P[1],thickness*.75+2,gold,goldEdge)+
+      (u===1?rect(144,236,23,6,gold,goldEdge,3):'')+
+      fade(tool,path('M'+(x-11)+' '+(y-39)+'h22v20l-7 16h-8l-7-16Z','#d4e4f3',muted)+line('M'+x+' '+(y-39)+'v32',goldEdge,2))
+  }
+  g+=bond(.51,.63)+group(bond(.655,.775),'transform="translate(800 0) scale(-1 1)"')
+  const [x,y]=curve(.5)[2]
+  g+=fade(ease(.61,.65),callout(x,y,'L160 123H102','键合丝',63,130,goldEdge)+
+    text(400,130,'单根金线  '+Number((1000*m.wireR).toFixed(1))+' mΩ',ink,21))
+  g+=fade(ease(.925,.99),callout(668,138,'l26-15h6','塑封体',742,130))
+  return g
+}
+
+;
+// A planar, educational CMOS process. Geometry uses μm unless explicitly marked.
+;(()=>{
+ const spec={
+  wafer:['晶圆直径',150,300,50,200,'mm'],die:['测试芯片边长',2,8,.5,5,'mm'],
+  vin:['输入 A',0,1,1,0,''],len:['版图栅长 L',.5,1.5,.05,.8,'μm'],ratio:['宽度比 Wp/Wn',1,3,.1,2,''],
+  well:['N 阱深度',1.8,3.8,.1,3,'μm'],sti:['隔离槽深度',.35,.8,.05,.55,'μm'],
+  tox:['栅氧厚度',6,18,1,10,'nm'],poly:['多晶硅厚度',120,280,10,200,'nm'],
+  dose:['相对曝光量',80,120,1,100,'%'],resist:['光刻胶厚度',.6,1.4,.1,.9,'μm'],
+  over:['过刻比例',0,40,2,12,'%'],side:['横纵刻蚀速率比',.05,.3,.01,.1,''],
+  energy:['注入能量',20,80,5,45,'keV'],diff:['退火扩散长度',10,70,5,35,'nm'],
+  hole:['接触孔直径',.22,.54,.02,.36,'μm'],ild:['层间介质厚度',.5,1,.05,.7,'μm'],
+  width:['输出线宽',.4,2,.1,.8,'μm'],thick:['金属厚度',.3,1,.05,.5,'μm'],length:['输出线长',50,500,10,200,'μm'],
+  defects:['随机缺陷密度',.1,2,.1,.5,'个/cm²'],vdd:['供电电压',1.8,3.3,.1,2.5,'V'],
+  wire:['单根金线长度',1,4,.1,2,'mm'],dia:['金线直径',18,32,1,25,'μm'],
+  load:['外接负载',.1,2,.05,.5,'pF'],budget:['延迟上限',.2,3,.05,1,'ns']
+ }
+ const defaults=()=>Object.fromEntries(Object.entries(spec).map(([k,a])=>[k,a[4]]))
+ const stages=[
+  ['wafer','硅片','从硅片规划裸片','蓝色方格代表一颗完整的测试芯片。先确定晶圆尺寸和裸片边长，再把镜头移到其中一个反相器。','wafer die','增大裸片边长，观察边缘损失，记下整片能容纳多少颗。','yield','晶圆良率'],
+  ['design','设计','把逻辑画成电路和版图','我们要做一个反相器。输入为低电平时 PMOS 上拉，输入为高电平时 NMOS 下拉。版图决定掩模图形。','vin len ratio','切换输入，找出导通的管子。加宽 PMOS，再到成品测试比较上升延迟。','logic','逻辑门'],
+  ['well','阱与隔离','划分两只晶体管的区域','在 P 型硅片右侧形成 N 阱，再填充浅沟槽隔离。左侧做 NMOS，右侧做 PMOS。两处有源区拼合示意。','well sti','改变沟槽深度，分清表面隔离与深层阱区的位置。','junction','PN 结'],
+  ['gate','栅叠层','生长栅氧，沉积多晶硅','薄氧化层把栅极和硅隔开。先形成栅氧，再覆盖一层导电多晶硅，后面只留下两处栅极。','tox poly','减薄栅氧，比较每单位面积的栅氧电容。薄层均已纵向放大。','moscv','MOS 电容'],
+  ['photo','光刻','用掩模把图形转移到胶上','涂正性光刻胶，隔着掩模曝光，最后显影。受光的胶被移走，遮光处留下两条保护带。','dose resist','试着增加曝光量。这个示例把过曝近似为胶线向内收缩，实际偏差取决于工艺窗口。','resist','光刻胶开口'],
+  ['etch','刻蚀','刻出栅极，再移除光刻胶','受保护的多晶硅成为栅极。侧向刻蚀会使实际栅长比显影后的胶线更短。氧化层作为刻蚀停止层。','over side','保持光刻图形不变，增加过刻和侧蚀。对照设计栅长与刻后尺寸。','etch','刻蚀截面'],
+  ['implant','掺杂','分别形成 N⁺ 和 P⁺ 源漏','分两次遮蔽注入，用栅极自对准源漏。退火激活掺杂并使结区横向扩展，留下中间的沟道。','energy diff','比较注入深度和退火横向扩展。若沟道过短，后面将提示模型超出范围。','diffusion','扩散与结深'],
+  ['contact','接触','开接触孔并填充导体','沉积并整平层间介质，在源漏上方刻孔，再填充钨。此处只切过四个源漏接点，栅和体接触在剖面外。','hole ild','缩小孔径，观察深宽比与理想钨柱电阻。真实接点还存在界面电阻。','vias','过孔电阻'],
+  ['metal','互连','把两个漏极接到同一输出','将左侧源极接地，右侧源极接电源。中间金属连通两个漏极形成 Y。两栅在剖面外接 A，衬底接地、N 阱接电源。','width thick length','加宽或加厚金属，观察线阻。线长指通往输出焊盘的总走线，截面只画局部。','wire','连线延迟'],
+  ['probe','晶圆测试','用探针在划片前筛选裸片','完成钝化并打开焊盘窗口，再用探针接触测试。图中按面积与随机缺陷密度估算良片，探针台另做电学测试。','defects vdd','加大缺陷密度，观察预计良片数。调整供电会改变电气延迟，不会改变几何裸片数。','yield','缺陷与良率'],
+  ['package','封装','切割、固晶、引线键合与塑封','从测试过的晶圆取一颗裸片，固定在引线框架上。金线接通焊盘和引脚，塑封体保护器件。','wire dia','拉长金线或减小直径，观察单根线的电阻。本例采用引线键合封装。','bgastrain','封装可靠性'],
+  ['test','成品测试','回到设计，验证反相器','给输入一个跳变，在输出端测量电压穿越一半供电电压的时间。先检查反相逻辑，再检查两种边沿中的较慢者。','vin load budget','改输入选择最终逻辑电平。若超时，试着减小负载或返回设计调整宽度比，再来复测。','fanout','负载与延迟']
+ ].map(([id,short,title,desc,params,tryIt,lab,detail])=>({id,short,title,desc,keys:params.split(' '),tryIt,lab,detail}))
+ function model(s){
+   const pitch=s.die+.1,r=s.wafer/2-3,grid=Math.floor(r/pitch-.5)
+   let n=0
+   const rows=[]
+   for(let j=-grid;j<=grid;j++){
+     const x=Math.floor(Math.sqrt(Math.max(0,r*r-((Math.abs(j)+.5)*pitch)**2))/pitch-.5)
+     if(x<0)continue
+     rows.push([j,x]); n+=2*x+1
+   }
+   const yieldRatio=Math.exp(-s.defects*s.die*s.die/100),good=Math.round(n*yieldRatio)
+   const mask=s.len-(s.dose-100)*.003,undercut=s.poly/1000*(1+s.over/100)*s.side
+   const gate=mask-2*undercut,leff=gate-.002*s.diff
+   const junction=.0025*s.energy+.001*s.diff
+   const cox=34.53/s.tox
+   const viaR=.056*s.ild/(Math.PI*(s.hole/2)**2)
+   const traceR=.0172*s.length/(s.width*s.thick)
+   const wireR=24.4*s.wire/(Math.PI*(s.dia/2)**2)
+   // Effective switch and lumped load model. R in ohms, C in pF, t in ns.
+   const cap=s.load+.04+.0002*s.length+.008*(s.ratio+1)
+   const rn=1200*leff/.7*(s.tox/10)*(2.5-.55)/(s.vdd-.55)
+   const rp=rn*2/s.ratio,series=viaR*2+traceR+wireR
+   const delay=r=>Math.LN2*(r+series)*cap/1000
+   const rise=delay(rp),fall=delay(rn),worst=Math.max(rise,fall)
+   const valid=leff>=.2,ok=valid&&worst<=s.budget
+   return {pitch,rows,n,yieldRatio,good,mask,undercut,gate,leff,junction,cox,viaR,traceR,wireR,cap,rn,rp,rise,fall,worst,ok,valid}
+ }
+ window.chipProcess={spec,defaults,stages,model}
+})()
+
+;
+// One continuous cross-section from well formation through first metal.
+;(()=>{
+ const ink='#163457',blue='#185bc8',teal='#008777',orange='#c45319',muted='#54708c',silicon='#bfd6ed',mint='#a5e5d7',copper='#f2a04f',purple='#7048be'
+ const fmt=(n,d=2)=>String(+n.toFixed(d)),seq=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('')
+ const line=(d,c=ink,w=2.6,attr='')=>`<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round" stroke-linejoin="round" ${attr}/>`
+ const rect=(x,y,w,h,fill='#edf4fd',stroke='none',r=0,attr='')=>`<rect x="${x}" y="${y}" width="${Math.max(0,w)}" height="${Math.max(0,h)}" rx="${r}" fill="${fill}" stroke="${stroke}" stroke-width="1.8" ${attr}/>`
+ const dot=(x,y,r=4,c=ink,stroke='none')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="${stroke}" stroke-width="2"/>`
+ const label=(x,y,str,c=ink,size=22,anchor='middle')=>`<text x="${x}" y="${y}" fill="${c}" text-anchor="${anchor}" font-size="${size}" font-weight="600">${str}</text>`
+ const kit={seq,line,rect,dot,label}
+ const f=(t,a=0,b=1)=>Math.min(1,Math.max(0,(t-a)/(b-a)))
+ const arrow=(x,y,yy,c=blue)=>line('M'+x+' '+y+'V'+yy+'m-6 -8l6 8 6 -8',c,2.4)
+ const tag=(x,y,text,c=blue)=>label(x,y,text,c,23)
+ const sceneWafer=(s,t,m,probe)=>{
+   const a=probe?1:f(t,.1,.84),rad=164,cx=203,cy=199,u=rad/(s.wafer/2),step=m.pitch*u
+   let paths=['',''],i=0
+   // An evenly spread subset illustrates the bin counts. This is not a measured wafer map.
+   for(const [j,n] of m.rows){
+     const y=cy+step*j
+     for(let k=-n;k<=n;k++){
+       const x=cx+k*step,bin=probe&&Math.floor((i+1)*m.good/m.n)===Math.floor(i*m.good/m.n)?1:0
+       i++
+       if(y>cy-rad+2*rad*(probe?t:a))continue
+       const width=fmt(step*.87)
+       paths[bin]+='M'+fmt(x-step*.435)+' '+fmt(y-step*.435)+'h'+width+'v'+width+'h-'+width+'Z'
+     }
+   }
+   const scan=cy-rad+2*rad*(probe?t:a)
+   let g=dot(cx,cy,rad+4,'#e3f0ff',ink)+dot(cx,cy,rad,'#c4d9f3')+
+     '<path d="'+paths[0]+'" fill="'+(probe?teal:blue)+'"/><path d="'+paths[1]+'" fill="#d55c24"/>'+
+     line('M193 365l10 -8 10 8',ink,3)
+   if(scan>35&&scan<363)g+=line('M34 '+scan+'H372',probe?orange:teal,3)
+   g+=label(cx,402,probe?'晶圆测试分布示意':s.wafer+' mm 硅片',ink,22)
+   if(!probe){
+    const w=100*s.die/8+42
+    g+=rect(cx-step/2,cy-step/2,step,step,'#ffb457',orange,1)+line('M'+(cx+step/2)+' '+cy+'L432 115H491',orange,2,'stroke-dasharray="6 6"')+
+       tag(594,55,'测试芯片 · '+s.die+' mm',ink)+rect(594-w/2,161-w/2,w,w,'#e1efff',blue,5)+
+       seq(4,k=>seq(4,j=>rect(594-w*.42+k*w*.22,161-w*.42+j*w*.22,w*.18,w*.18,k===2&&j===1?copper:blue,'none',1)))+
+       label(594,285,'完整裸片  '+m.n+' 颗',ink,26)+label(594,330,'选取其中一颗',muted,21)+label(594,367,'跟踪内部的反相器',blue,22)
+   }else{
+    const y=93+f(t,0,.2)*45
+    g+=rect(444,147,300,52,silicon,ink,3)+rect(444,199,300,19,ink)+seq(3,i=>{
+     const x=488+i*105
+     return rect(x-23,137,46,10,copper,orange)+line('M'+(x+24)+' 56V'+(y-38)+'L'+x+' '+y,muted,5)+dot(x,y,5,t>=.2?teal:ink)
+    })+label(594,35,'探针接触焊盘',ink,22)+label(594,259,'供电 '+s.vdd+' V',ink)+
+      label(594,307,'预计良片  '+m.good+' 颗',teal,25)+label(594,348,'预计缺陷  '+(m.n-m.good)+' 颗',orange,22)+label(594,393,'颜色分布仅为示意',muted,19)
+   }
+   return g
+ }
+ function section(id,s,t,m){
+   const progress=k=>id===k?t:id>k?1:0
+   const well=progress(2),growth=progress(3),photo=progress(4),etch=progress(5),ion=progress(6),via=progress(7),met=progress(8)
+   const Y=239,centers=[222,578],holes=[120,324,476,680]
+   const topN=Y+Math.round(30+s.well*21)*f(well,0,.62),trench=s.sti*94*f(well,.5,1)
+   const tox=s.tox*.82*f(growth,0,.4),poly=s.poly*.17*f(growth,.33,1),base=Y-tox,top=base-poly
+   const depth=f(etch,0,.72),rm=f(etch,.76,1),pr=s.resist*30*f(photo,0,.19)*(1-rm)
+   const mask=m.mask*85,gw=mask-depth*(mask-m.gate*85)
+   const expand=s.diff*.085*f(ion,.72,1)
+   const oxide=Y-(89+s.ild*45)*f(via,0,.38),hole=s.hole*78
+   let g=rect(30,Y,740,124,silicon,ink,2)
+   if(well>0)g+=rect(400,Y,356,topN-Y,mint,teal,4)
+   if(trench>0)g+=[30,367,723].map((x,i)=>rect(x,Y,i===1?66:47,trench,'#fafcff',muted,3)).join('')
+   g+=label(220,343,'P 型衬底',ink,23)
+   if(topN-Y>=49)g+=label(578,topN-10,'N 阱','#065b57',22)
+   if(id===2){
+    g+=tag(218,63,'NMOS 区',blue)+tag(582,63,'PMOS 区',teal)
+    if(well<.55)g+=seq(9,i=>arrow(457+i*32,97,128+91*((well*4+i*.29)%1),teal))
+    else g+=label(400,157,'浅沟槽隔离',muted,21)+arrow(400,169,231,muted)
+   }
+   if(tox>0)g+=rect(30,base,740,tox,'#ffe9ae','#c7902e')
+   if(poly>0){
+    const h=poly*(1-depth)
+    if(h>.02)g+=rect(30,base-h,740,h,'#677ca2',ink)
+    if(depth>0)for(const x of centers)g+=rect(x-gw/2,top,gw,poly,'#677ca2',ink)
+   }
+   if(id===3){
+    g+=tag(222,68,'栅氧  '+s.tox+' nm',orange)+tag(578,68,'多晶硅  '+s.poly+' nm',ink)+
+      arrow(222,89,top-5,orange)+arrow(578,89,top-5,ink)
+   }
+   if(pr>0){
+    const exposed=1-f(photo,.63,.95)
+    if(exposed>0)g+=rect(30,top-pr*exposed,740,pr*exposed,'#d7c6fe',purple)
+    for(const x of centers)g+=rect(x-mask/2,top-pr,mask,pr,'#b795f4',purple,2)
+   }
+   if(id===4){
+    const beam=f(t,.18,.36)*(1-f(t,.59,.78))
+    if(beam){
+      g+='<g opacity="'+beam+'">'+rect(30,78,740,10,'#cce8ff',muted)+centers.map(x=>rect(x-42.5*s.len,78,85*s.len,12,ink)).join('')+
+        seq(30,i=>{const x=43+24.5*i;return centers.some(v=>Math.abs(x-v)<42.5*s.len)?'':arrow(x,97,top-pr-4,blue)})+'</g>'
+    }
+    g+=tag(400,43,t<.18?'涂布正胶':t<.63?'曝光 · 深色区域遮光':t<.95?'显影 · 去掉曝光部分':'显影后胶宽 '+fmt(m.mask,3)+' μm',purple)
+   }
+   if(id===5){
+    g+=tag(400,50,t<.72?'刻蚀多晶硅':t<1?'去除光刻胶':'刻后栅长 '+fmt(m.gate,3)+' μm')
+    if(t<.72)g+=seq(24,i=>{const x=46+31*i;return centers.some(v=>Math.abs(x-v)<mask/2+9)?'':arrow(x,86,top+depth*poly-6,teal)})
+    else g+=centers.map(x=>arrow(x,88,top-9,blue)).join('')
+   }
+   if(ion>0){
+    const junction=m.junction*194
+    centers.forEach((x,i)=>{
+      const p=i===0?f(ion,0,.33):f(ion,.36,.7),c=i===0?blue:teal
+      if(p>0){
+       const w=145-gw/2+expand
+       for(const left of [x-145,x+145-w])g+=rect(left,Y,w,Math.max(1,junction*p),c,'none',5)
+       if(junction*p>23)for(const px of [x-103,x+103])g+=label(px,Y+20,i?'P⁺':'N⁺','white',18)
+      }
+    })
+   }
+   if(id===6){
+     const i=t<.35?0:1,x=centers[i],c=i?teal:blue
+     g+=tag(400,48,t<.35?'施主注入 · NMOS 源漏':t<.71?'受主注入 · PMOS 源漏':'退火激活 · 结区横向扩展',t<.71?c:orange)
+     if(t<.71)g+=rect(centers[1-i]-165,top-14,330,top<Y?14:0,'#c6adfc',purple,3)+
+       seq(12,j=>{const px=x-132+24*j;return Math.abs(px-x)<gw/2+8?'':arrow(px,80,base-10,c)})
+     else g+=centers.map(x=>label(x,134,'有效沟道 '+fmt(m.leff,3)+' μm',ink,21)+arrow(x,146,top-6,orange)).join('')
+   }
+   if(via>0){
+    const open=f(via,.36,.68),fill=f(via,.69,1)
+    g+=rect(30,oxide,740,Y-oxide,'#d2e8ff',muted,0,'fill-opacity=".64"')
+    // Restore gate and oxide at full opacity in the dielectric.
+    g+=rect(30,base,740,tox,'#ffe9ae','#c7902e')+centers.map(x=>rect(x-gw/2,top,gw,poly,'#677ca2',ink)).join('')
+    for(const x of holes){
+     if(open)g+=rect(x-hole/2,oxide-1,hole,(Y-oxide+1)*open,'#fff',ink)
+     if(fill)g+=rect(x-hole/2,Y-(Y-oxide)*fill,hole,(Y-oxide)*fill,'#546888',ink)
+    }
+    if(id===7)g+=tag(400,51,t<.36?'覆盖层间介质':t<.69?'刻出接触孔':'填钨并平坦化')+holes.map(x=>arrow(x,68,oxide-6,muted)).join('')
+   }
+   if(met>0){
+    const mh=s.thick*26+6,d=f(met,0,.8)
+    for(const [x,w] of [[53,110],[285,230],[637,110]])g+=rect(x,oxide-mh*d,w,mh*d,copper,orange,2)
+    for(const [x,name] of [[108,'GND'],[400,'Y'],[692,'VDD']])g+=label(x,40,name,ink,23)+line('M'+x+' 51V'+(oxide-mh*d),orange,3)
+    const w=s.width*38
+    g+=rect(400-w/2,52,w,oxide-mh*d-52,copper,orange,1)
+   }
+   if(id>=3)g+=label(219,399,'NMOS',blue,21)+label(580,399,'PMOS',teal,21)
+   else g+=label(400,399,'两处有源区的拼合截面',muted,20)
+   return g
+ }
+ function finalTest(s,t,m){
+   const inv=s.vin,td=inv?m.fall:m.rise,c=m.ok?teal:orange
+   const span=Math.max(s.budget*1.17,td*4),x=dt=>185+dt/span*570
+   const y=dt=>{const e=Math.exp(-Math.max(0,dt)*Math.LN2/td);return 322-103*(inv?e:1-e)}
+   const until=t*655,dt=span*(until-85)/570
+   const v=dt<0?(inv?1:0):(322-y(dt))/103
+   let g=rect(31,17,735,62,m.ok?'#dcf7ed':'#fff0df',c,10)+
+     label(198,56,m.valid?'A = '+inv+'   →   Y = '+(1-inv):'沟道过短',ink,25)+
+     label(535,56,!m.valid?'超出模型范围':m.ok?'两种边沿延迟通过':'延迟超限 · 请调整',c,24)
+   if(!m.valid)return g+label(400,200,'有效沟道短于 0.2 μm',orange,28)+label(400,250,'请加长设计栅长或减小侧蚀，再次测试。',ink)
+   const trace='M100 '+y(0)+'H185'+seq(121,i=>'L'+x(i*span/120)+' '+y(i*span/120))
+   const vin='M100 '+(inv?172:106)+'H185V'+(inv?106:172)+'H755'
+   g+=label(45,146,'A',blue,25)+label(45,277,'Y',teal,25)+line('M100 270.5H755',muted,1.5,'stroke-dasharray="6 6"')+
+     line('M185 94V338',muted,1.5,'stroke-dasharray="5 6"')+line(vin,blue,4)+line(trace,teal,4)+
+     line('M'+x(s.budget)+' 92V338',orange,2.4,'stroke-dasharray="6 5"')+
+     dot(x(td),270.5,6,teal)+line('M'+x(td)+' 277V338',teal,2)+
+     line('M100 337H759',ink,2)+label(87,375,'时间',muted,19)+label(183,375,'跳变',ink,20)+
+     label(432,374,'半电压延迟 '+fmt(td,3)+' ns',teal,22)+label(777,374,fmt(span)+' ns',muted,20,'end')
+   if(t<1)g+=line('M'+(100+until)+' 91V337',ink,1.8)+dot(100+until,322-103*v,6,'#fff',teal)
+   return g
+ }
+ function draw(i,s,t,m){
+   if(i===0||i===9)return sceneWafer(s,t,m,i===9)
+   if(i===1)return window.drawChipDesign(kit,s,t,m)
+   if(i===10)return window.drawChipPackage(kit,s,t,m)
+   if(i===11)return finalTest(s,t,m)
+   return section(i,s,t,m)
+ }
+ window.chipProcess.draw=draw
+})()
+
+;
+;(()=>{
+ const {stages,spec,defaults,model,draw}=window.chipProcess
+ const fmt=(n,d=2)=>String(+n.toFixed(d)),pad=n=>String(n).padStart(2,'0')
+ const stat=(l,v)=>'<div><span>'+l+'</span><b>'+v+'</b></div>'
+ const setup={
+  wafer:(s,m)=>[['可用直径',s.wafer-6+' mm'],['裸片面积',fmt(s.die**2)+' mm²'],['完整裸片',m.n+' 颗']],
+  design:s=>[['输入 / 输出',s.vin+' → '+(1-s.vin)],['设计栅长',s.len+' μm'],['PMOS 宽度',fmt(2*s.ratio)+' μm']],
+  well:s=>[['衬底','P 型'],['N 阱深度',s.well+' μm'],['隔离深度',s.sti+' μm']],
+  gate:(s,m)=>[['栅氧厚度',s.tox+' nm'],['单位面积电容',fmt(m.cox)+' fF/μm²'],['多晶硅',s.poly+' nm']],
+  photo:(s,m)=>[['掩模目标',s.len+' μm'],['显影后胶宽',fmt(m.mask,3)+' μm'],['线宽偏差',fmt(1000*(m.mask-s.len),1)+' nm']],
+  etch:(s,m)=>[['保护胶宽',fmt(m.mask,3)+' μm'],['单侧侧蚀',fmt(1000*m.undercut,1)+' nm'],['刻后栅长',fmt(m.gate,3)+' μm']],
+  implant:(s,m)=>[['近似结深',fmt(m.junction*1000,1)+' nm'],['单侧扩展',s.diff+' nm'],['有效沟道',fmt(m.leff,3)+' μm']],
+  contact:(s,m)=>[['接触孔径',s.hole+' μm'],['深宽比',fmt(s.ild/s.hole)+' ∶ 1'],['单孔电阻',fmt(m.viaR,3)+' Ω']],
+  metal:(s,m)=>[['方块数',fmt(s.length/s.width)],['理想线阻',fmt(m.traceR)+' Ω'],['两栅共接','输入 A']],
+  probe:(s,m)=>[['完整裸片',m.n+' 颗'],['估算良率',fmt(m.yieldRatio*100,1)+'%'],['预计良片',m.good+' 颗']],
+  package:(s,m)=>[['封装方式','引线键合'],['金线直径',s.dia+' μm'],['单根线阻',fmt(m.wireR*1000,1)+' mΩ']],
+  test:(s,m)=>[['上升延迟',m.valid?fmt(m.rise,3)+' ns':'—'],['下降延迟',m.valid?fmt(m.fall,3)+' ns':'—'],['延迟判定',m.valid?(m.ok?'通过':'超时'):'超出范围']]
+ }
+ const key='openlab.chip.run.1'
+ function load(){
+   const s=defaults()
+   try{
+    const stored=JSON.parse(sessionStorage.getItem(key))
+    for(const k of Object.keys(s)){
+     const v=stored?.[k],[,lo,hi,step]=spec[k],n=(v-lo)/step
+     if(Number.isFinite(v)&&v>=lo&&v<=hi&&Math.abs(n-Math.round(n))<1e-6)s[k]=+v.toFixed(5)
+    }
+   }catch{}
+   return s
+ }
+ let state=load(),dispose=()=>{}
+ const mark='<svg class="cf-mark" viewBox="0 0 124 78" aria-hidden="true"><g transform="translate(6 3)"><circle cx="36" cy="36" r="34" fill="#1250b8" stroke="#9be0ff" stroke-width="2"/><path d="M7 18H65M3 30H69M3 42H69M7 54H65M18 7V65M30 3V69M42 3V69M54 7V65" stroke="#84d4ff" fill="none"/><path d="M30 30h12v12H30Z" fill="#94f0d7"/><path d="M55 46L86 29 116 46 86 63Z" fill="#81c6fa"/><path d="M55 54L86 71 116 54M55 48L86 65 116 48" stroke="#8feddf" stroke-width="3" fill="none"/><path d="M60 33L86 19 112 33 86 47Z" fill="#effaff"/><path d="M70 33L86 24 102 33 86 42Z" fill="#268fbd"/></g></svg>'
+ function banner(){
+   return '<a class="cf-banner" href="#chip">'+mark+'<span><b>从一片硅到一颗芯片</b><small>12 步交互动画 · 设计、制造、封装与测试</small></span><strong>开始探索 →</strong></a>'
+ }
+ function page(){
+   return `<section class="cf">
+    <div class="crumb"><a href="#lab">互动实验</a><i>/</i>全流程演示</div>
+    <div class="cf-title"><h1>从一片硅到一颗芯片</h1><button data-cf="clear">恢复默认参数</button></div>
+    <p class="cf-intro">跟着一颗 CMOS 反相器走完全程。每一步的设置都会保留，直到成品测试。</p>
+    <div class="cf-stops" role="group" aria-label="工艺步骤">${stages.map((x,j)=>`<button data-index="${j}"><span>${pad(j+1)}</span>${x.short}</button>`).join('')}</div>
+    <div class="cf-board">
+     <div class="cf-visual">
+      <div class="cf-heading"><div><small id="cf-number"></small><h2 id="cf-name" aria-live="polite"></h2></div><button data-cf="zoom" aria-pressed="false">放大</button></div>
+      <div class="cf-image"><svg viewBox="0 0 800 416" role="img"></svg></div>
+      <div class="cf-bar">
+       <div class="cf-timeline"><button data-cf="play">▶ 连续播放</button><input id="cf-time" aria-label="本步动画进度" type="range" min="0" max="1000" value="1000"><select id="cf-rate" aria-label="播放速度"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></div>
+       <div class="cf-nav"><button data-cf="back">← 上一步</button><button data-cf="again">重播本步</button><button data-cf="next">下一步 →</button></div>
+      </div>
+      <div class="cf-readings"></div>
+     </div>
+     <aside class="cf-tools"><div class="cf-explain"></div><div class="cf-tune"><h3>调节参数</h3><button data-cf="reset">重置本步</button></div>
+      <div class="cf-fields"></div><p class="cf-task"></p><button class="cf-challenge" data-cf="challenge">用示例参数练习修复超时</button><a class="cf-more"></a>
+     </aside>
+    </div>
+    <div class="cf-result"><div><b>设计与测试</b><span id="cf-cause"></span></div><button data-cf="verify">查看成品测试 →</button></div>
+    <details class="cf-info"><summary>模型假设与计算方法</summary>
+    <p>这是简化的平面硅 CMOS 反相器。先看硅片和排片，再回到流片前的设计。实际生产还会重复光刻、刻蚀、掺杂和多层互连。为便于观察，横纵比例不同，掩模、薄膜和掺杂分布均为示意。器件与布线选择不改变预留的测试芯片边框。</p>
+    <p>排片按边缘预留 3 mm、切割道 0.1 mm 和居中网格计数。只统计四角都落在可用圆内的方格。缺陷模型为 Y = exp(−D₀A)，面积以 cm² 计，未包含参数失效、测试和封装损耗。</p>
+    <p>光刻胶宽度沿用设计栅长，每增加一个曝光百分点，胶宽示意减少 3 nm。侧蚀量为多晶硅厚度乘以横纵速率比及过刻系数。沟道长度再扣除两侧退火扩展。结深按每 keV 对应 2.5 nm 加扩散长度估算。实际尺寸还与离子种类、设备和热过程有关。胶厚在这里仅改变图示。栅氧电容密度按 εₒₓ / tₒₓ 计算。</p>
+    <p>连线按 R = ρL / S 计算，钨、铜、金电阻率分别取 56、17.2、24.4 nΩ·m。单根金线用给定长度计算。有效负载按外接负载加片内布线和器件寄生估算，单位 pF，C = C外 + 0.04 + 0.0002 × 线长(μm) + 0.008 × (1 + Wp/Wn)。</p>
+    <p>用开关电阻近似上拉和下拉。Rn = 1.2 kΩ × (有效沟道长度 / 0.7 μm) × (栅氧厚度 / 10 nm) × 1.95 V / (VDD − 0.55 V)，Rp = 2Rn / (Wp/Wn)。各路径再串入两个接点、输出铜线和一根金线。半电压延迟 t = ln(2)RC。两种边沿都不超时才判通过。反相真值按理想逻辑给出，橙色虚线表示测试时限。</p>
+    <p>模型用于比较变化趋势，不用于制定工艺配方或判断流片是否合格。参数仅在当前标签页保存。</p></details>
+    </section>`
+ }
+ function mount(id){
+  const root=document.querySelector('.cf'),$=s=>root.querySelector(s),btn=k=>$('[data-cf="'+k+'"]')
+  const pic=$('.cf-image svg'),rail=$('#cf-time'),stops=[...root.querySelectorAll('[data-index]')]
+  let i=Math.max(0,stages.findIndex(x=>x.id===id)),t=1,m,playing=false,once=false,frame,last=0,dead=false,hold=0
+  function save(){try{sessionStorage.setItem(key,JSON.stringify(state))}catch{}}
+  function paint(){
+   pic.innerHTML=draw(i,state,t,m)
+   rail.value=Math.round(t*1000)
+   rail.style.setProperty('--pos',rail.value/10+'%')
+   rail.setAttribute('aria-valuetext',Math.round(t*100)+'%')
+  }
+  function update(){
+    m=model(state)
+    const x=stages[i]
+    for(const k of x.keys){
+      const o=$('#cf-'+k+'-out')
+      o.textContent=(k==='vin'?state[k]?'1 · 高':'0 · 低':state[k]+' '+spec[k][5]).trim()
+    }
+    $('.cf-readings').innerHTML=setup[x.id](state,m).map(([k,v])=>stat(k,v)).join('')
+    $('#cf-cause').textContent='设计栅长 '+state.len+' μm  →  有效沟道 '+fmt(m.leff,3)+' μm  →  '+(m.valid?'最慢边沿 '+fmt(m.worst,3)+' ns，'+(m.ok?'满足':'超过')+' '+state.budget+' ns 时限':'沟道过短，请回到设计调整')
+    btn('verify').textContent=i===11?'← 返回设计调整':'查看成品测试 →'
+    paint()
+  }
+  function stage(j,progress=1,write=true){
+   i=j;t=progress;hold=0;last=0
+   const x=stages[i]
+   if(write)try{history.replaceState(null,'','#chip/'+x.id)}catch{}
+   $('#cf-name').textContent=x.title
+   $('#cf-number').textContent='第 '+pad(i+1)+' 步 / '+stages.length
+   pic.setAttribute('aria-label',x.title+'。'+x.desc)
+   stops.forEach((b,k)=>{if(k===i)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')})
+   btn('back').disabled=i===0
+   btn('next').textContent=i===stages.length-1?'回到起点 ↺':'下一步 →'
+   $('.cf-explain').textContent=x.desc
+   $('.cf-task').textContent=x.tryIt
+   btn('challenge').hidden=i!==11
+   $('.cf-more').href='#lab/'+x.lab;$('.cf-more').textContent='单项实验 · '+x.detail+' →'
+   $('.cf-fields').innerHTML=x.keys.map(k=>{
+    const [name,lo,hi,step]=spec[k]
+    return `<label><span>${name}</span><output id="cf-${k}-out" for="cf-${k}"></output><input type="range" aria-label="${name}" id="cf-${k}" data-param="${k}" min="${lo}" max="${hi}" step="${step}" value="${state[k]}"></label>`
+   }).join('')
+   $('.cf-image').scrollLeft=0
+   update()
+  }
+  function pause(){
+    playing=false;last=0;cancelAnimationFrame(frame)
+    btn('play').textContent=t===1&&i===stages.length-1?'▶ 从头播放':'▶ 连续播放'
+  }
+  function tick(now){
+   if(dead||!playing)return
+   if(!last)last=now
+   if(now-last>=33){
+    const step=Math.min(120,now-last)*Number($('#cf-rate').value)
+    last=now
+    if(t<1){
+     t=Math.min(1,t+step/(i===10?9000:6100))
+     paint()
+    }else if(once||i===stages.length-1){pause();return}
+    else if((hold+=step)>1550)stage(i+1,0)
+   }
+   frame=requestAnimationFrame(tick)
+  }
+  function play(single){
+   if(playing)pause()
+   if(!single&&t===1&&i===stages.length-1)stage(0,0)
+   if(t===1||single)t=0
+   hold=0;once=single;playing=true;btn('play').textContent='Ⅱ 暂停';paint()
+   frame=requestAnimationFrame(tick)
+  }
+  function jump(j){
+   stage(j);pause()
+  }
+  function action(e){
+   const b=e.target.closest('button')
+   if(!b)return
+   if(b.hasAttribute('data-index'))return jump(+b.dataset.index)
+   switch(b.dataset.cf){
+    case 'back':if(i>0)jump(i-1);break
+    case 'next':jump((i+1)%stages.length);break
+    case 'play':if(playing)pause();else play(false);break
+    case 'again':play(true);break
+    case 'verify':jump(i===11?1:11);if(innerWidth<800)root.scrollIntoView({block:'start'});break
+    case 'zoom':{
+      const big=$('.cf-image').classList.toggle('zoomed')
+      b.setAttribute('aria-pressed',String(big));b.textContent=big?'还原':'放大'
+      break
+    }
+    case 'challenge':
+      state={...defaults(),ratio:1,budget:.7}
+      save();jump(11)
+      $('.cf-task').textContent='上升边沿超时。返回设计，把 PMOS 宽度比从 1 提高到 2，保持时限不变，再验证上升和下降延迟。'
+      break
+    case 'reset':for(const k of stages[i].keys)state[k]=spec[k][4];save();jump(i);break
+    case 'clear':state=defaults();save();jump(i);break
+   }
+  }
+  root.addEventListener('click',action)
+  root.addEventListener('input',e=>{
+    if(e.target===rail){t=rail.value/1000;pause();paint();return}
+    const k=e.target.dataset.param
+    if(!k)return
+    state[k]=Number(e.target.value)
+    t=1;pause();save();update()
+  })
+  const hide=()=>{if(document.hidden)pause()}
+  document.addEventListener('visibilitychange',hide)
+  stage(i,1,false);pause()
+  dispose=()=>{dead=true;cancelAnimationFrame(frame);document.removeEventListener('visibilitychange',hide)}
+ }
+ window.openLabChip={page,mount,banner,close(){dispose();dispose=()=>{}}}
+})()
+
+;
 // Self-contained, offline experiments. All physical quantities in the model use SI units.
 (() => {
   'use strict';

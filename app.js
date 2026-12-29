@@ -1,3 +1,39 @@
+// Aggregate only on the approved Pages deployment. No client ID, query or hash leaves the browser.
+;(()=>{
+ const footer=document.getElementById('viewCount')
+ if(!footer||location.origin!=='https://qiuyanglin.github.io'||
+    !['/openlab/','/openlab/index.html'].includes(location.pathname)||window.LIBRARY.local)return
+ const url='https://countapi.mileshilliard.com/api/v1/hit/fics_openlab_qiuyanglin_525548d_pv'
+ let previous,highest=null,serial=0
+ const display=(value,hint)=>{
+   footer.hidden=false
+   footer.textContent='累计浏览量 '+value
+   footer.title=hint||'打开、刷新或切换页面均计入浏览量'
+ }
+ async function hit(){
+   const request=++serial
+   if(highest===null)display('…')
+   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),6500)
+   try{
+     const response=await fetch(url,{credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error',signal:controller.signal})
+     if(!response.ok)throw Error()
+     const {value}=await response.json()
+     if(!['number','string'].includes(typeof value)||!/^\d+$/.test(String(value))||!Number.isSafeInteger(Number(value)))throw Error()
+     highest=Math.max(highest??0,Number(value))
+     display(highest.toLocaleString('zh-CN'))
+   }catch{
+     // A failed response may still have incremented the remote value. Never retry a hit.
+     if(request===serial)display(highest===null?'暂不可用':highest.toLocaleString('zh-CN'),'统计服务连接失败，暂时无法刷新')
+   }finally{clearTimeout(timeout)}
+ }
+ window.openLabView=key=>{
+   if(key===previous)return
+   previous=key
+   hit()
+ }
+})()
+
+;
 (()=>{
 'use strict'
 const $=s=>document.querySelector(s),root=$('#root'),{items,local,text}=window.LIBRARY, index=new Map(items.map(i=>[i.id,i]))
@@ -361,7 +397,7 @@ function faq(i,opened=false){const [q,a,ids]=questions[i];return `<details ${ope
 function home(){
  return `<section class="hero"><div class="wrap"><div class="heroArt"></div><div class="heroText"><div class="over"></div><h1>芯片开放知识库</h1><p>从电路设计到微纳加工，<wbr>汇集课程、实验教程与科研笔记。</p>${search()}<div class="hot"><span>常用主题</span>${['运放','VLSI','Verilog','光刻','ISSCC'].map(k=>`<a href="${k==='ISSCC'?'#isscc':'#library/'+U(k)}">${k}</a>`).join('')}</div></div></div></section>
  <div class="wrap home">${heading('专业分区','paths','查看学习路线')}${topicGrid()}
- <div class="columns"><section>${heading('精选资源','library','进入知识库')}<div class="panel">${rows(markedSource?['p07','l01','d04','a01','design05']:['l01','d04','nano07','r02','design05'])}</div></section><section>${heading('科研问答','qa')}<div class="panel faqs">${[0,1,2,3].map(i=>faq(i)).join('')}</div>${heading('互动实验','lab','进入实验室')}<a class="experiment" href="#lab"><b>${icon('lab',20)} ${window.labBench.count} 个互动实验</b><span>按专业查找实验，调参数看变化</span><svg viewBox="0 0 105 60"><path d="M0 30 Q13 -20 26 30T52 30T78 30T104 30" stroke="#90d5ff"/><path d="M0 30h7V9h13v20h7v21h14V30h12V9h14v21h12v21h12V30h14" stroke="#fff"/></svg></a></section></div></div>`
+ <div class="columns"><section>${heading('精选资源','library','进入知识库')}<div class="panel">${rows(markedSource?['p07','l01','d04','a01','design05']:['l01','d04','nano07','r02','design05'])}</div></section><section>${heading('科研问答','qa')}<div class="panel faqs">${[0,1,2,3].map(i=>faq(i)).join('')}</div>${heading('互动实验','lab','进入实验室')}${window.openLabChip.banner()}</section></div></div>`
 }
 
 
@@ -389,13 +425,16 @@ function about(){
  <p>${link('https://www.linqiuyang.com/research/resources/','林实验室学习资源','txt')}　${link('https://www.linqiuyang.com/research/review/','论文精读','txt')}　${local?link('files/list.pdf','模拟资料清单','txt')+'　'+link('mind/合订版.pdf','设备与工艺合订版（水印版）','txt'):''}</p>
  <p>封面建筑图来自复旦大学芯片与系统前沿技术研究院官网。原美信（Maxim Integrated）资料现由 ADI 官网提供，可按「Maxim」单独筛选。</p>
  <h2>网络访问</h2><p>中国大陆播放 YouTube 视频可能需要 VPN。点击播放后才会连接 YouTube，视频下方提供原片链接。网络不便时，在「更多筛选」中选择「不含 YouTube」或「站内阅读」。互动实验由浏览器直接计算。</p>
+ <h2>累计浏览量</h2><p>临时站在页脚显示全站累计浏览次数。首次打开、刷新、切换站内页面或更改知识库筛选各计一次。动画换步、播放和调参不重复计数。离线版不接入统计。</p>
+ <p>临时站向 ${link('https://countapi.mileshilliard.com/','Count API','txt')} 发送同一个公开计数名。请求不含页面地址、搜索词、学习记录或个人标识，不携带 Cookie。服务方可看到网络请求的 IP 和来源域名。计数公开且可能受限流、网络或重复访问影响，仅供参考。</p>
  <h2>学习记录</h2><p>收藏与学习进度只保存在当前浏览器，不会跨设备同步。投稿单仅在本地生成，未经审核的内容不会自动上线。</p></div>`
 }
 const current=()=>location.hash.slice(1).split('/').map(decode)
 function render(){
  window.labBench.close()
+ window.openLabChip.close()
  let [k,id='',c='',f='',tag='',provider='']=current();k=k||'home'
- const active=k==='read'&&c==='path'?'paths':k=='topic'?'areas':k=='path'?'paths':k=='isscc'||(k=='read'&&index.get(id)?.plenary)?'courses':k=='read'?'library':k
+ const active=k==='chip'?'lab':k==='read'&&c==='path'?'paths':k=='topic'?'areas':k=='path'?'paths':k=='isscc'||(k=='read'&&index.get(id)?.plenary)?'courses':k=='read'?'library':k
  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash=='#'+active))
  $('#nav').classList.remove('show');$('.hamburger').setAttribute('aria-expanded','false')
  let view=''
@@ -408,6 +447,7 @@ function render(){
  else if(['saved','library','courses'].includes(k))view=filterLibrary(k,id,c,f,tag,provider)
  else if(k=='read'&&index.has(id))view=(c==='path'?study.back(f,tag):c==='lab'&&f&&(index.get(id).noteLab||index.get(id).companion)===f?`<a class="path-back" href="#lab/${f}">← 返回实验 · ${E(window.labBench.name(f))}</a>`:'')+detailsFor(index.get(id))
  else if(k=='qa')view=intro('科研问答','按遇到的问题查找分析思路和对应资料。')+`<div class="panel">${questions.map((_,i)=>faq(i,i===0)).join('')}</div>`
+ else if(k==='chip')view=window.openLabChip.page()
  else if(k=='lab')view=window.labBench.page(id,c,index,E)
  else if(k=='contribute')view=contribute()
  else if(k=='about')view=about()
@@ -424,8 +464,10 @@ function render(){
   $('.marked').style.setProperty('--stamp','url("data:image/svg+xml,'+U(mark)+'")')
  }
  if(k==='path')study.bind(id,c)
+ if(k==='chip')window.openLabChip.mount(id)
  if(k=='lab'){if($('#demo'))window.labBench.open($('#demo'),id);else window.labBench.bind()}
  document.title=(root.querySelector('h1')?.textContent||'知识库')+' · FICS OpenLab'
+ if(view)window.openLabView?.(k==='chip'||k==='home'?k:location.hash)
 }
 function filter(){
  const k=current()[0]
