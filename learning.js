@@ -5,19 +5,23 @@ window.setupLearning=({items,index,icon,E,link,row,saveBtn})=>{
  const route=x=>'#isscc/'+x.plenary.year+'/'+x.plenary.slot.split('.')[1]
  const notes=items.filter(x=>x.campus==='Lin'&&x.html&&x.kind==='论文精读')
  const documents=x=>x.docs||((x.id==='l01'&&x.campus)?['a29','a34'].map(id=>index.get(id)).map(r=>({title:r.title,path:r.file})):[])
+ const youtubeURL=x=>[x.youtube,x.url].find(u=>u&&/^https:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\//i.test(u))
+ function watchNote(u){
+  return `<div class="watch-note">${link(u,'在 YouTube 观看 '+icon('new',14),'txt')}<span>中国大陆播放可能需要 VPN</span></div>`
+ }
  function video(x){
-  const u=x.youtube||x.url
-  if(!u||!/^https:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\//.test(u))return ''
+  const u=youtubeURL(x)
+  if(!u)return ''
   const src=new URL(u),v=src.hostname==='youtu.be'?src.pathname.slice(1):src.searchParams.get('v'),playlist=src.searchParams.get('list')
   const clip=/^[a-zA-Z0-9_-]{11}$/.test(v||'')?v:''
   const list=/^PL[a-zA-Z0-9_-]{10,70}$/.test(playlist||'')?playlist:''
-  if(!list&&!clip)return ''
+  if(!list&&!clip)return watchNote(u)
   const path=(clip||'videoseries')+'?playsinline=1&rel=0'+(list?'&list='+list:'')
   const y=x.plenary
   return `<div class="movie"><button type="button" class="poster" data-film="${E(path)}" aria-label="播放 ${E(x.title)}">
   <span class="filmbrand">${y?'ISSCC '+y.year:'YouTube'}<small>${y?'PLENARY  /  '+y.slot:list?'课程播放列表':'视频讲解'}</small></span>
   <span class="playdisc"><svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M7 4v16l13-8z"/></svg></span>
-  <span class="filmcue">${y?E(x.by.split(' · ')[0]):'点击播放'}<small>${y?'播放大会报告':'通过 YouTube 加载'}</small></span></button></div>`
+  <span class="filmcue">${y?E(x.by.split(' · ')[0]):'点击播放'}<small>${y?'播放大会报告':'通过 YouTube 加载'}</small></span></button></div>${watchNote(u)}`
  }
  document.addEventListener('click',e=>{
   const play=e.target.closest('[data-film]')
@@ -49,8 +53,8 @@ window.setupLearning=({items,index,icon,E,link,row,saveBtn})=>{
   <div class="conference"><section class="screen panel">${video(x)}<div class="filminfo">
   <div class="titleRow"><h2>${E(x.title)}</h2>${saveBtn(x.id)}</div><p class="english" lang="en">${E(x.plenary.title)}</p>
   <p class="credit">${E(x.by)}</p><p>${E(x.desc)}</p>
-  <div class="filmfooter">${link(x.url,'YouTube 原片 '+icon('new',14),'txt')}${link(x.plenary.program,'当届日程 '+icon('new',14),'txt')}${link(archive,'大会官网 '+icon('new',14),'txt')}</div>
-  <p class="hint">点播放后加载 YouTube。若网络或播放器限制了站内播放，可通过原片链接观看。</p></div></section>
+  <div class="filmfooter">${link(x.plenary.program,'当届日程 '+icon('new',14),'txt')}${link(archive,'大会官网 '+icon('new',14),'txt')}</div>
+  <p class="hint">点击播放才会连接 YouTube。若无法在站内播放，可使用视频下方的原片链接。</p></div></section>
   <aside class="panel playlist"><h2>${year} 年全会 <span>4 场</span></h2>
   ${current.map(r=>`<a href="${route(r)}" ${x===r?'aria-current="true"':''}><span>${r.plenary.slot}</span><div><b>${E(r.title)}</b><small>${E(r.by.split(' · ')[0])}</small></div></a>`).join('')}</aside></div>`
  }
@@ -108,5 +112,5 @@ window.setupLearning=({items,index,icon,E,link,row,saveBtn})=>{
   if(x.file&&x.ext==='PDF')return `<iframe title="PDF 阅读器" src="${E(x.file)}#view=FitH" loading="lazy"></iframe>`
   return video(x)
  }
- return {conference,banner,isReading,reader,route}
+ return {conference,banner,isReading,reader,route,youtubeURL}
 }

@@ -78,9 +78,9 @@
 .labdemo .ld-readings strong{overflow-wrap:anywhere;font-size:clamp(16px,1.35vw,21px)}
 .labdemo .ld-graph{padding-left:clamp(23px,3vw,38px)}
 .bench-detail{max-width:1120px;margin:auto}
-.bench-title,.bench-tabs,.bench-card>div,.bench-end,.lab-jump,.cad-python>div,.aalto-strip{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.bench-title,.bench-end,.bench-card>div,.aalto-strip{justify-content:space-between}
-.bench-title a,.bench-end,.lab-jump a,.aalto-strip{color:var(--blue);font-size:15px}
+.bench-title,.bench-tabs,.bench-card>div,.bench-end,.lab-jump,.cad-python>div{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.bench-title,.bench-end,.bench-card>div{justify-content:space-between}
+.bench-title a,.bench-end,.lab-jump a{color:var(--blue);font-size:15px}
 .bench-title select{border:1px solid var(--edge);width:119px;color:var(--blue);border-radius:9px;padding:10px 31px 10px 13px;max-width:100%;font-size:15px}
 .bench-detail .lead{margin:8px 0 24px}
 .bench-end{margin:24px 0}
@@ -122,8 +122,8 @@
 .g3 .mini-alt{stroke:var(--blue)}
 .lab-jump{margin:16px 0 22px;padding:14px 16px;border-radius:10px;font-size:14px;background:#edf5ff;gap:8px 18px}
 .lab-jump a{font-size:14px}
-.aalto-strip{margin:-5px 0 22px;background:#fff;border:1px solid var(--edge);padding:14px 22px;border-radius:12px;font-weight:600}
-.aalto-strip span{font-size:14px;color:var(--muted);font-weight:400}
+
+
 .cad-python{margin:24px 0;min-width:0}
 .cad-python h2{font-size:21px}
 .cad-python p{margin:12px 0}
@@ -144,7 +144,7 @@
  .labdemo .ld-readings strong{font-size:14px}.labdemo .ld-readings{padding-top:10px}
  .labdemo .ld-control{margin-top:10px}.labdemo .ld-control output{font-size:15px}
  .labdemo .ld-options{padding-top:8px}.labdemo .ld-head h3{font-size:16px}.labdemo .ld-note{font-size:14px}
- .aalto-strip{padding:15px;gap:4px}.lab-jump{gap:6px 12px}.lab-jump strong{width:100%}
+.lab-jump{gap:6px 12px}.lab-jump strong{width:100%}
 }
 @media(max-width:400px){.bench-tabs{gap:3px 12px;font-size:13px}.bench-title select{max-width:100%}.bench-card{padding:12px 10px}.bench-card h3{font-size:15px}}
 

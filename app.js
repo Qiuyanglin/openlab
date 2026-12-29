@@ -60,7 +60,7 @@ const questions=[
 const institute=$('#institute')||$('footer a[href*="fics.fudan.edu.cn"]'),footOrigin=$('#footOrigin')||$('.foot>span')
 const nav=[['home','首页'],['areas','专业分区'],['paths','学习路线'],['courses','课程与视频'],['library','知识库'],['lab','互动实验']]
 $('#nav').innerHTML=nav.map(([key,label])=>`<a href="#${key}">${label}</a>`).join('')
-$('#saves').innerHTML=icon('save')+'<span>我的收藏</span>'
+
 $('.hamburger').innerHTML=icon('menu')
 let memory={},timer
 function list(key){try{return JSON.parse(localStorage.getItem('fics.'+key)||'[]')}catch{return memory[key]||[]}}
@@ -127,7 +127,7 @@ const typeIcon=x=>x.kind=='动手实验'?'lab':x.kind=='系统课程'?'book':x.e
 function row(x){
  const meta=[current()[0]==='topic'?'':field(x),x.plenary?'视频讲解 · ISSCC '+x.plenary.year:x.kind,x.by,x.lang].filter(Boolean).map(part=>`<span>${E(part)}</span>`).join(' · ')
  const tone=({'系统课程':'blue','视频讲解':'violet','动手实验':'teal','开源工具':'orange'})[x.kind]||'blue'
- return `<div class="row"><a href="#read/${x.id}"><span class="tile ${tone}">${icon(typeIcon(x),21)}</span><div><h3>${E(x.title)}</h3><p>${meta}</p></div></a>${saveBtn(x.id)}</div>`
+ return `<div class="row"><a href="#read/${x.id}"><span class="tile ${tone}">${icon(typeIcon(x),21)}</span><div><h3>${E(x.title)}</h3><p>${meta}${learning.youtubeURL(x)?'<span class="vpn-tag">视频可能需 VPN</span>':''}</p></div></a>${saveBtn(x.id)}</div>`
 }
 const selectOptions=(choices,current)=>choices.map(s=>`<option value="${E(s)}"${current==s?' selected':''}>${E(s)}</option>`).join('')
 const filtersIn=source=>kinds.filter(s=>source.some(x=>x.kind===s))
@@ -135,13 +135,16 @@ const filtersIn=source=>kinds.filter(s=>source.some(x=>x.kind===s))
 // A course can belong to a university and also have a YouTube viewing link.
 const learning=window.setupLearning({items,index,icon,E,link,row,saveBtn})
 const providerRules=[
+ ['TI',['德州仪器','德仪','texasinstruments'],/\bTI\b|德州仪器/i],
+ ['ADI',['亚德诺','analogdevices','亚德诺半导体'],/\bADI\b|Analog Devices|亚德诺/],
+ ['Maxim',['美信','美信半导体','maximintegrated'],/\bMaxim\b|美信/i],
+ ['SSCS',['ieeesscs','固态电路学会','ieee固态电路学会'],/\bSSCS\b/i],
+ ['ESSCIRC / ESSERC',['欧固','欧洲固态电路会议','esscirc/esserc'],/\b(?:ESSCIRC|ESSERC)\b/i],
  ['阿尔托大学',['aalto','阿尔托','aaltouniversity','kwantaekim'],/阿尔托大学|Kwantae Kim/i],
  ['ISSCC',['keynote','plenary'],/\bISSCC\b/i],
  ['MIT',['麻省理工','麻省理工学院','mitocw'],/\bMIT\b|\.mit\.edu\b/i],
  ['斯坦福',['stanford','斯坦福大学'],/stanford|斯坦福/i],
  ['伯克利',['ucberkeley','berkeley','加州大学伯克利分校'],/berkeley|伯克利/i],
- ['TI',['德州仪器','texasinstruments'],/\bTI\b|德州仪器/i],
- ['ADI',['亚德诺','analogdevices','亚德诺半导体'],/\bADI\b|Analog Devices|\.analog\.com\b|亚德诺/],
  ['YouTube',['油管'],/youtube\.com|youtu\.be/i],
  ['复旦芯片院',['fics','芯片院'],/复旦大学 · 林实验室|fics\.fudan\.edu\.cn/i],
  ['NPTEL',[],/\bNPTEL\b/i],
@@ -169,8 +172,8 @@ function compactRows(arr,limit){
  return arr.slice(0,limit).map(row).join('')+
  `<details class="rest"><summary><span>展开其余 ${arr.length-limit} 项</span><span>收起</span>${icon('plus',16)}</summary>${arr.slice(limit).map(row).join('')}</details>`
 }
-const tagsFor=arr=>['站内阅读','中文','英文','中英双语','其他','入门','进阶','可查许可','本地资料'].filter(k=>arr.some(x=>tagMatch(x,k)))
-const tagMatch=(x,k)=>!k||x.lang===k||(x.lang==='中英双语'&&['中文','英文'].includes(k))||x.level===k||(k=='可查许可'&&x.licenseUrl)||(k=='本地资料'&&local&&x.file)||(k=='站内阅读'&&learning.isReading(x))
+const tagsFor=arr=>['站内阅读','不含 YouTube','中文','英文','中英双语','其他','入门','进阶','可查许可','本地资料'].filter(k=>(k!=='不含 YouTube'||arr.some(learning.youtubeURL))&&arr.some(x=>tagMatch(x,k)))
+const tagMatch=(x,k)=>!k||(k==='不含 YouTube'&&!learning.youtubeURL(x))||x.lang===k||(x.lang==='中英双语'&&['中文','英文'].includes(k))||x.level===k||(k=='可查许可'&&x.licenseUrl)||(k=='本地资料'&&local&&x.file)||(k=='站内阅读'&&learning.isReading(x))
 function startPage(t,kind,tag){
  const main=index.get(t.course),source=inArea(t),filters=tagsFor(source),suppliers=sourcesOf(source)
  if(!filters.includes(tag)&&!suppliers.includes(tag))tag=''
@@ -202,7 +205,7 @@ function filterLibrary(k,q,c,f,tag,provider){
  const subset=second.filter(x=>comesFrom(x,provider))
  const choices=tagsFor(subset)
  if(!choices.includes(tag))tag=''
- const terms=q.trim().split(/\s+/).map(flat).filter(Boolean)
+ const terms=q.trim().replace(/\b(Analog Devices|Texas Instruments|Maxim Integrated|IEEE SSCS)\b/gi,m=>m.replace(/ /g,'')).split(/\s+/).map(flat).filter(Boolean)
  const results=subset.filter(x=>tagMatch(x,tag)).map(x=>{
  const title=flat(x.title),meta=flat([x.by,x.stamp,x.keywords,field(x),x.cat,x.kind,x.lang,x.level,x.desc,x.ext,x.license,x.youtube?'YouTube':''].join(' ')),body=terms.length?flat(text[x.id]||x.html?.replace(/<[^>]*>/g,'')):''
  const points=terms.map(t=>termScore(x,t,title,meta,body))
@@ -210,11 +213,13 @@ function filterLibrary(k,q,c,f,tag,provider){
  }).filter(x=>x.score>=0).sort((a,b)=>b.score-a.score||areas.indexOf(field(a.x))-areas.indexOf(field(b.x))||kinds.indexOf(a.x.kind)-kinds.indexOf(b.x.kind))
  const matches=!c&&!f&&!tag&&!provider&&q&&k=='library'?questions.map(([a,b],i)=>terms.every(t=>flat(a+b).includes(t))?i:-1).filter(i=>i>=0):[]
  const title=saved?'我的收藏':course?'课程与视频':'知识库'
- const groups=c||q||saved?[['',results]]:areas.map(a=>[a,results.filter(({x})=>field(x)==a)]).filter(g=>g[1].length)
+ const european=!c&&!saved&&(provider==='ESSCIRC / ESSERC'||/^(欧固|欧洲固态电路会议|esscirc|esserc)$/i.test(q.trim()))
+ const groups=european?['ESSERC 2026','ESSERC 2025','ESSERC 2024','ESSCIRC 2023'].map(year=>[year,results.filter(({x})=>x.by?.includes(year))]):
+  c||q||saved?[['',results]]:areas.map(a=>[a,results.filter(({x})=>field(x)==a)]).filter(g=>g[1].length)
  const result=groups.filter(([,arr])=>arr.length).map(([name,arr])=>{
   const t=topics.find(t=>t.name===name)
-  const preview=name&&!f&&!tag&&!provider?4:0
-  if(preview&&t){
+  const preview=name&&!f&&!tag?(!provider?4:arr.length>12?6:0):0
+  if(preview&&t&&!provider){
    const guide=arr.find(r=>r.x.stamp)||arr.find(r=>r.x.kind==='讲义与教程'&&r.x.lang==='中文')
    const ids=[t.course,t.video,t.lab,guide?.x.id]
    const rank=id=>ids.includes(id)?ids.indexOf(id):ids.length
@@ -222,8 +227,8 @@ function filterLibrary(k,q,c,f,tag,provider){
   }
   return (name?heading(name+' <small class="tally">'+arr.length+'</small>',t?'topic/'+t.id:'','进入分区'):'')+`<div class="panel results">${compactRows(arr.map(r=>r.x),preview)}</div>`
  }).join('')
- return intro(title,saved?'收藏保存在当前浏览器。':course?'按专业找到系统课程和专题视频，查看导读、讲授语言与配套材料。':local?'可搜索本机资料和开放课程。长篇 PDF 仅索引前 15,000 个字符。':'按专业、类型和来源筛选，或直接搜索「VLSI」「微电子」「TI 运放」。')+
- (course&&!q&&!c&&!f&&!tag&&!provider?learning.banner()+`<a class="aalto-strip" href="#read/aalto">阿尔托大学 · 集成模拟系统 <span>Kwantae Kim　·　6 组配套实验 →</span></a>`:'')+
+ return intro(title,saved?'收藏保存在当前浏览器。':course?'可按来源筛选 SSCS 和欧固课程。国内播放 YouTube 视频可能需要 VPN。':local?'可搜索本机资料和开放课程。长篇 PDF 仅索引前 15,000 个字符。':'可按专业和来源筛选，试试搜索「TI 运放」「ADI 采样」或「美信 电源」。')+
+ (course&&!q&&!c&&!f&&!tag&&!provider?learning.banner():'')+
  `<div class="filters libraryfilters">${search(q)}<select id="category" aria-label="按方向筛选"><option value="">全部方向</option>${selectOptions(cats,c)}</select><select id="format" aria-label="按类型筛选"><option value="">全部类型</option>${selectOptions(types,f)}</select><select id="provider" aria-label="按来源筛选"><option value="">全部来源</option>${selectOptions(suppliers,provider)}</select><select id="scope" aria-label="按语言、阶段或许可筛选"><option value="">更多筛选</option>${selectOptions(choices,tag)}</select></div>
  ${!saved&&!f&&!provider&&!tag?window.labBench.resultsFor(q,c):''}
  ${matches.length?heading('相关问答')+`<div class="panel">${matches.map(i=>faq(i)).join('')}</div>`:''}
@@ -237,15 +242,26 @@ function detailsFor(x){
  const related=items.filter(y=>field(y)==field(x)&&y.id!==x.id)
  const siblings=x.campus?related.filter(y=>y.campus===x.campus).slice(0,3).map(y=>y.id):[]
  const other=x.id.startsWith('cad')?'aalto':x.id=='a09'?'a15':x.id=='a15'?'a09':null
- const nearby=[...new Set([other,...siblings,t?.course,t?.video,t?.lab,...related.sort((a,b)=>Number(b.cat===x.cat)-Number(a.cat===x.cat)).map(y=>y.id)].filter(id=>id&&id!==x.id))].slice(0,4)
+ const series=x.by?.split(' · ')[1]
+ const sameSource=['Maxim','TI','ADI','SSCS'].find(n=>comesFrom(x,n))
+ const words=String(x.title+' '+(x.keywords||'')).toLowerCase()
+ function relevance(y){
+  const tokens=String(y.keywords||'').toLowerCase().split(/[\s,，、]+/)
+  const common=tokens.filter(k=>k.length>1&&words.includes(k)&&!/^(?:the|for|and|from|of|to|in|sscs|circuit|insights|ieee|模拟电路|应用笔记|讲义|视频|maxim|integrated)$/.test(k))
+  return 2*common.length+Number(y.by?.split(' · ')[1]===series)
+ }
+ const peers=sameSource?related.filter(y=>comesFrom(y,sameSource)).map(y=>({id:y.id,score:relevance(y)}))
+   .sort((a,b)=>b.score-a.score).slice(0,2).map(p=>p.id):[]
+ const nearby=[...new Set([other,...siblings,...peers,t?.course,t?.video,t?.lab,...related.sort((a,b)=>Number(b.cat===x.cat)-Number(a.cat===x.cat)).map(y=>y.id)].filter(id=>id&&id!==x.id))].slice(0,4)
  const label={'系统课程':'进入课程','动手实验':'打开实验','开源工具':'查看项目','视频讲解':'观看视频'}[x.kind]||'打开原文'
  const head=x.stamp?`<a class="attribution" title="查看同组教程" href="#library/${U(x.stamp)}">${E(x.stamp)}</a>`:`<p class="credit">${E(x.by||x.cat)}</p>`
  return `<div class="crumb"><a href="#library">知识库</a><i>/</i><a href="${t?'#topic/'+t.id:'#library//'+U(field(x))}">${E(field(x))}</a></div><div class="reading">
  <article class="panel paper"><div class="titleRow"><h1>${E(x.title)}</h1>${saveBtn(x.id)}</div>${head}<p class="meta">${E(info)}</p><p class="lead">${E(x.desc)}</p>
  ${/^(aalto|cad\d)/.test(x.id)?'':window.labBench.jump(x.id)}${learning.reader(x)}
- <div class="${x.campus?'reference-only':'actions'}">${x.file?link(x.file,x.ext=='PDF'?'单独查看 PDF':'下载 '+E(x.ext),x.campus?'txt':'btn'):''}${x.url?link(x.url,(x.campus?(x.lab?'论文原文':'原始出处'):x.file?'查看原始出处':x.ext==='PDF'?'查看 PDF':x.url.includes('youtube.com')?'YouTube 原片':x.id.startsWith('cad')?'原版 Notebook':label)+icon('new',16),x.campus?'txt':x.file?'btn outlined':'btn'):''}${x.lab?link(x.lab,'实验室原文'+icon('new',16),'txt'):''}${x.youtube?link(x.youtube,'YouTube '+icon('new',16),'btn outlined'):''}${x.md?`<a href="${E(x.md)}" download class="txt">下载 Markdown</a><a href="${E(x.svg)}" download class="txt">下载图示</a>`:''}</div>
- ${supplement[x.id]?`<div class="supplements">${supplement[x.id].map(([a,b])=>link(b,a+icon('new',14),'txt')).join('')}</div>`:''}
- <p class="hint">${x.campus?'保留原作者与课题组署名。文中引用的图表及论文另按原始出处的许可使用。':x.file?'本地学习资料。分享前请核对作者授权和原始来源。':x.id.startsWith('cad')?'Python 代码 © 2026 Kwantae Kim，按 '+link(x.licenseUrl,'MIT 许可','txt')+' 使用。视频和校内课件另有使用范围。':x.licenseUrl?'许可说明　'+link(x.licenseUrl,E(x.license),'txt')+'。具体范围以原站对各项材料的标注为准。':'前往原站学习。转载或改编前请确认授权。'}</p></article>
+ <div class="${x.campus?'reference-only':'actions'}">${x.file?link(x.file,x.ext=='PDF'?'单独查看 PDF':'下载 '+E(x.ext),x.campus?'txt':'btn'):''}${x.url&&x.url!==learning.youtubeURL(x)?link(x.url,(x.campus?(x.lab?'论文原文':'原始出处'):x.file?'查看原始出处':x.ext==='PDF'?'查看 PDF':x.id.startsWith('cad')?'原版 Notebook':label)+icon('new',16),x.campus?'txt':x.file?'btn outlined':'btn'):''}${x.lab?link(x.lab,'实验室原文'+icon('new',16),'txt'):''}${x.md?`<a href="${E(x.md)}" download class="txt">下载 Markdown</a><a href="${E(x.svg)}" download class="txt">下载图示</a>`:''}</div>
+ ${comesFrom(x,'SSCS')?'<div class="supplements">'+link(x.id.startsWith('ssci')?'https://sscs.ieee.org/education/circuit-insights/':x.id.startsWith('ssbc')?'https://sscs.ieee.org/education/sscs-video-series/the-beauty-of-circuits/':'https://sscs.ieee.org/education/','SSCS 官方课程介绍 '+icon('new',14),'txt')+'</div>':''}
+  ${supplement[x.id]?`<div class="supplements">${supplement[x.id].map(([a,b])=>link(b,a+icon('new',14),'txt')).join('')}</div>`:''}
+ <p class="hint">${/https:\/\/(?:[\w-]+\.)?github\.(com|io)\//i.test(x.url||'')?'在中国大陆访问 GitHub 可能需要 VPN。 ':''}${x.campus?'保留原作者与课题组署名。文中引用的图表及论文另按原始出处的许可使用。':x.file?'本地学习资料。分享前请核对作者授权和原始来源。':x.id.startsWith('cad')?'Python 代码 © 2026 Kwantae Kim，按 '+link(x.licenseUrl,'MIT 许可','txt')+' 使用。视频和校内课件另有使用范围。':x.licenseUrl?'许可说明　'+link(x.licenseUrl,E(x.license),'txt')+'。具体范围以原站对各项材料的标注为准。':'前往原站学习。转载或改编前请确认授权。'}</p></article>
  <aside><h2>相关阅读</h2><div class="panel">${rows(nearby)}</div>${t?pathCard(routes.find(r=>r.id==t.id)):''}</aside></div>`
 }
 const rows=ids=>ids.map(id=>index.get(id)).filter(Boolean).map(row).join('')
@@ -283,14 +299,15 @@ function about(){
  return intro('关于与来源')+`<div class="panel paper article"><h2>FICS OpenLab · 复旦芯片开放知识库</h2><p>面向第一次接触芯片设计、加工与测试的学生，也供不同研究方向的师生相互查阅。教学示意与互动模型不能替代实验室培训、设备操作规程或工艺厂商文件。</p>
  <h2>内容范围</h2><p>${local?'本地完整版包含模拟电路与科研资料，以及工艺和表征教程。资料原件与检索内容仅供本地使用。':markedSource?'本版收录公开链接与导读，另有林实验室的论文精读与仿真资料、MIND 课题组的图文教程，可在知识库筛选「站内阅读」。':'本版收录公开链接与导读。'} 外部课程、视频与手册由各来源站点提供，版权归原作者或相应机构。页面可访问范围以原站点为准。</p>
  <p>${link('https://www.linqiuyang.com/research/resources/','林实验室学习资源','txt')}　${link('https://www.linqiuyang.com/research/review/','论文精读','txt')}　${local?link('files/list.pdf','模拟资料清单','txt')+'　'+link('mind/合订版.pdf','设备与工艺合订版（水印版）','txt'):''}</p>
- <p>封面建筑图来自复旦大学芯片与系统前沿技术研究院官网。ISSCC 报告由大会官方频道提供，点播放时才连接 YouTube。</p>
+ <p>封面建筑图来自复旦大学芯片与系统前沿技术研究院官网。原美信（Maxim Integrated）资料现由 ADI 官网提供，可按「Maxim」单独筛选。</p>
+ <h2>网络访问</h2><p>中国大陆播放 YouTube 视频可能需要 VPN。点击播放后才会连接 YouTube，视频下方提供原片链接。网络不便时，在「更多筛选」中选择「不含 YouTube」或「站内阅读」。互动实验由浏览器直接计算。</p>
  <h2>学习记录</h2><p>收藏与学习进度只保存在当前浏览器，不会跨设备同步。投稿单仅在本地生成，未经审核的内容不会自动上线。</p></div>`
 }
 const current=()=>location.hash.slice(1).split('/').map(decode)
 function render(){
  let [k,id='',c='',f='',tag='',provider='']=current();k=k||'home'
  const active=k=='topic'?'areas':k=='path'?'paths':k=='isscc'||(k=='read'&&index.get(id)?.plenary)?'courses':k=='read'?'library':k
- document.querySelectorAll('nav a,.tools a').forEach(a=>a.classList.toggle('active',a.hash=='#'+active))
+ document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash=='#'+active))
  $('#nav').classList.remove('show');$('.hamburger').setAttribute('aria-expanded','false')
  let view=''
  if(k=='home')view=home()
