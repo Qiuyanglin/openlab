@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="496" viewBox="0 0 1000 496" role="img"><title>05-热蒸发 · MIND 课题组  ·  朱忠赟珅</title><svg xmlns="http://www.w3.org/2000/svg" width="1000" height="460" viewBox="0 0 1000 460" role="img" aria-labelledby="title desc">
+  <title id="title">电阻加热与蒸气的几何遮挡</title>
+  <desc id="desc">左图蒸发舟通电加热。右图金属沉积在胶顶与基底暴露处，悬挑胶旁形成阴影。</desc>
+  <defs>
+    <marker id="t" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#087e7c"/>
+    </marker>
+    <marker id="o" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#bb602e"/>
+    </marker>
+    <marker id="b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#34699c"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="460" fill="#fff"/>
+  <g font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+    <text x="36" y="47" fill="#173247" font-size="29" font-weight="700" text-anchor="start">电阻加热与蒸气的几何遮挡</text>
+    <rect x="28" y="70" width="448" height="362" rx="14" fill="#f5f8fa" stroke="#d1dde2" stroke-width="2"/>
+    <rect x="493" y="70" width="478" height="362" rx="14" fill="#f5f8fa" stroke="#d1dde2" stroke-width="2"/>
+    <text x="55" y="111" fill="#173247" font-size="22" font-weight="650" text-anchor="start">电阻舟加热蒸发料</text>
+    <text x="520" y="111" fill="#173247" font-size="22" font-weight="650" text-anchor="start">底切胶的边缘剖面</text>
+    <rect x="142" y="146" width="201" height="19" rx="0" fill="#afc1cc" stroke="none" stroke-width="2"/>
+    <rect x="142" y="165" width="201" height="6" rx="0" fill="#087e7c" stroke="none" stroke-width="2"/>
+    <text x="241" y="162" fill="#173247" font-size="17" font-weight="400" text-anchor="middle">基片</text>
+    <path d="M222 294 L177 179" fill="none" stroke="#087e7c" stroke-width="3" marker-end="url(#t)"/>
+    <path d="M232 294 L231 179" fill="none" stroke="#087e7c" stroke-width="3" marker-end="url(#t)"/>
+    <path d="M242 294 L294 179" fill="none" stroke="#087e7c" stroke-width="3" marker-end="url(#t)"/>
+    <path d="M252 294 L327 179" fill="none" stroke="#087e7c" stroke-width="3" marker-end="url(#t)"/>
+    <path d="M79 285 H143 L185 332 H301 L340 285 H415" fill="none" stroke="#bb602e" stroke-width="10"/>
+    <path d="M173 305 Q245 277 309 306 L296 323 H190 Z" fill="#e3b567" stroke="#bb602e" stroke-width="2"/>
+    <rect x="68" y="267" width="20" height="37" rx="0" fill="#afc1cc" stroke="none" stroke-width="2"/>
+    <rect x="406" y="267" width="20" height="37" rx="0" fill="#afc1cc" stroke="none" stroke-width="2"/>
+    <text x="242" y="370" fill="#bb602e" font-size="19" font-weight="500" text-anchor="middle">舟体通电发热</text>
+    <text x="242" y="406" fill="#425e70" font-size="17" font-weight="400" text-anchor="middle">蒸气通量取决于源温度和材料</text>
+    <rect x="524" y="325" width="408" height="45" rx="0" fill="#afc1cc" stroke="none" stroke-width="2"/>
+    <path d="M524 227 H709 V260 H649 V325 H524 Z" fill="#e3b567" stroke="#bb602e" stroke-width="2"/>
+    <text x="572" y="285" fill="#173247" font-size="18" font-weight="400" text-anchor="start">胶</text>
+    <rect x="524" y="220" width="185" height="7" rx="0" fill="#087e7c" stroke="none" stroke-width="2"/>
+    <rect x="764" y="319" width="168" height="6" rx="0" fill="#087e7c" stroke="none" stroke-width="2"/>
+    <path d="M588 141 L637 211" fill="none" stroke="#087e7c" stroke-width="3" marker-end="url(#t)"/>
+    <path d="M642 141 L688 211" fill="none" stroke="#087e7c" stroke-width="3" marker-end="url(#t)"/>
+    <path d="M710 150 L809 307" fill="none" stroke="#087e7c" stroke-width="3" marker-end="url(#t)"/>
+    <path d="M773 150 L872 307" fill="none" stroke="#087e7c" stroke-width="3" marker-end="url(#t)"/>
+    <text x="845" y="367" fill="#173247" font-size="18" font-weight="400" text-anchor="start">基片</text>
+    <path d="M655 319 H760" fill="none" stroke="#34699c" stroke-width="2" stroke-dasharray="4 4"/>
+    <text x="733" y="404" fill="#425e70" font-size="18" font-weight="400" text-anchor="middle">底切与斜入射共同形成阴影区</text>
+  </g>
+</svg>
+<rect y="460" width="1000" height="36" fill="#f3f7fc"/><text x="984" y="484" text-anchor="end" font-family="Microsoft YaHei, sans-serif" fill="#415f85" font-size="17">MIND 课题组  ·  朱忠赟珅</text></svg>

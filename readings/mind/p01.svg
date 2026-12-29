@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="496" viewBox="0 0 1000 496" role="img"><title>01-反应离子刻蚀 · MIND 课题组  ·  朱忠赟珅</title><svg xmlns="http://www.w3.org/2000/svg" width="1000" height="460" viewBox="0 0 1000 460" role="img" aria-labelledby="title desc">
+  <title id="title">含氟反应离子刻蚀中的沟槽剖面</title>
+  <desc id="desc">离子与自由基协同刻蚀硅，侧壁保护层抑制横向刻蚀。</desc>
+  <defs>
+    <marker id="t" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#087e7c"/>
+    </marker>
+    <marker id="o" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#bb602e"/>
+    </marker>
+    <marker id="b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#34699c"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="460" fill="#fff"/>
+  <g font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+    <text x="36" y="47" fill="#173247" font-size="29" font-weight="700" text-anchor="start">含氟反应离子刻蚀中的沟槽剖面</text>
+    <rect x="28" y="70" width="544" height="362" rx="14" fill="#f5f8fa" stroke="#d1dde2" stroke-width="2"/>
+    <rect x="590" y="70" width="380" height="362" rx="14" fill="#f5f8fa" stroke="#d1dde2" stroke-width="2"/>
+    <text x="50" y="110" fill="#425e70" font-size="20" font-weight="400" text-anchor="start">等离子体</text>
+    <path d="M52 255 H226 V342 H363 V255 H546 V397 H52 Z" fill="#afc1cc" stroke="#173247" stroke-width="2"/>
+    <rect x="52" y="238" width="174" height="17" rx="0" fill="#e3b567" stroke="none" stroke-width="2"/>
+    <rect x="363" y="238" width="183" height="17" rx="0" fill="#e3b567" stroke="none" stroke-width="2"/>
+    <path d="M229 255 V340 M360 255 V340" fill="none" stroke="#087e7c" stroke-width="6"/>
+    <text x="80" y="360" fill="#173247" font-size="23" font-weight="400" text-anchor="start">硅</text>
+    <text x="80" y="228" fill="#173247" font-size="18" font-weight="400" text-anchor="start">掩膜</text>
+    <path d="M275 128 V324" fill="none" stroke="#34699c" stroke-width="3" marker-end="url(#b)"/>
+    <path d="M312 145 V324" fill="none" stroke="#34699c" stroke-width="3" marker-end="url(#b)"/>
+    <path d="M178 144 Q216 164 239 216" fill="none" stroke="#bb602e" stroke-width="3" marker-end="url(#o)"/>
+    <path d="M423 143 Q375 156 341 214" fill="none" stroke="#bb602e" stroke-width="3" marker-end="url(#o)"/>
+    <path d="M334 302 Q318 251 349 223" fill="none" stroke="#087e7c" stroke-width="3" marker-end="url(#t)"/>
+    <rect x="613" y="97" width="6" height="22" rx="3" fill="#34699c" stroke="none" stroke-width="2"/>
+    <text x="630" y="114" fill="#34699c" font-size="21" font-weight="650" text-anchor="start">离子轰击</text>
+    <text x="630" y="146" fill="#425e70" font-size="17" font-weight="400" text-anchor="start">离子穿过鞘层，主要沿表面法线</text>
+    <text x="630" y="172" fill="#425e70" font-size="17" font-weight="400" text-anchor="start">方向入射，促进沟底反应。</text>
+    <rect x="613" y="208" width="6" height="22" rx="3" fill="#bb602e" stroke="none" stroke-width="2"/>
+    <text x="630" y="225" fill="#bb602e" font-size="21" font-weight="650" text-anchor="start">中性活性粒子</text>
+    <text x="630" y="257" fill="#425e70" font-size="17" font-weight="400" text-anchor="start">由气相输运至可达表面，</text>
+    <text x="630" y="283" fill="#425e70" font-size="17" font-weight="400" text-anchor="start">与暴露的硅发生反应。</text>
+    <rect x="613" y="320" width="6" height="22" rx="3" fill="#087e7c" stroke="none" stroke-width="2"/>
+    <text x="630" y="337" fill="#087e7c" font-size="21" font-weight="650" text-anchor="start">侧壁钝化与产物逸出</text>
+    <text x="630" y="369" fill="#425e70" font-size="17" font-weight="400" text-anchor="start">两侧绿线代表保护层，绿色箭头</text>
+    <text x="630" y="395" fill="#425e70" font-size="17" font-weight="400" text-anchor="start">表示挥发性产物离开沟槽。</text>
+  </g>
+</svg>
+<rect y="460" width="1000" height="36" fill="#f3f7fc"/><text x="984" y="484" text-anchor="end" font-family="Microsoft YaHei, sans-serif" fill="#415f85" font-size="17">MIND 课题组  ·  朱忠赟珅</text></svg>

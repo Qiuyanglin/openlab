@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="496" viewBox="0 0 1000 496" role="img"><title>04-电子束蒸发 · MIND 课题组  ·  朱忠赟珅</title><svg xmlns="http://www.w3.org/2000/svg" width="1000" height="460" viewBox="0 0 1000 460" role="img" aria-labelledby="title desc">
+  <title id="title">电子束蒸发中的能量与材料输运</title>
+  <desc id="desc">电子枪的电子束轰击源料，源料蒸气沉积到基片和石英晶体上。</desc>
+  <defs>
+    <marker id="t" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#087e7c"/>
+    </marker>
+    <marker id="o" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#bb602e"/>
+    </marker>
+    <marker id="b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#34699c"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="460" fill="#fff"/>
+  <g font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+    <text x="36" y="47" fill="#173247" font-size="29" font-weight="700" text-anchor="start">电子束蒸发中的能量与材料输运</text>
+    <rect x="28" y="70" width="544" height="362" rx="14" fill="#f5f8fa" stroke="#d1dde2" stroke-width="2"/>
+    <rect x="590" y="70" width="380" height="362" rx="14" fill="#f5f8fa" stroke="#d1dde2" stroke-width="2"/>
+    <rect x="155" y="95" width="208" height="22" rx="0" fill="#afc1cc" stroke="none" stroke-width="2"/>
+    <rect x="155" y="117" width="208" height="7" rx="0" fill="#087e7c" stroke="none" stroke-width="2"/>
+    <text x="256" y="113" fill="#173247" font-size="17" font-weight="400" text-anchor="middle">基片</text>
+    <rect x="454" y="134" width="59" height="15" rx="0" fill="#aba4bd" stroke="none" stroke-width="2"/>
+    <rect x="454" y="149" width="59" height="7" rx="0" fill="#087e7c" stroke="none" stroke-width="2"/>
+    <text x="483" y="122" fill="#173247" font-size="17" font-weight="400" text-anchor="middle">石英晶体</text>
+    <path d="M315 316 L196 133" fill="none" stroke="#087e7c" stroke-width="3" marker-end="url(#t)"/>
+    <path d="M324 316 L305 133" fill="none" stroke="#087e7c" stroke-width="3" marker-end="url(#t)"/>
+    <path d="M335 314 L473 165" fill="none" stroke="#087e7c" stroke-width="3" marker-end="url(#t)"/>
+    <path d="M209 316 L226 379 H414 L430 316 H382 L371 347 H267 L255 316 Z" fill="#afc1cc" stroke="#173247" stroke-width="2"/>
+    <path d="M263 324 Q320 300 381 324 L371 344 H269 Z" fill="#e3b567" stroke="#bb602e" stroke-width="2"/>
+    <text x="319" y="402" fill="#173247" font-size="17" font-weight="400" text-anchor="middle">炉床与蒸发料</text>
+    <rect x="61" y="327" width="74" height="38" rx="6" fill="#a2b7c5" stroke="none" stroke-width="2"/>
+    <text x="99" y="352" fill="#173247" font-size="16" font-weight="500" text-anchor="middle">电子枪</text>
+    <path d="M100 321 C68 202 214 183 289 311" fill="none" stroke="#34699c" stroke-width="3" marker-end="url(#b)"/>
+    <rect x="613" y="102" width="6" height="22" rx="3" fill="#34699c" stroke="none" stroke-width="2"/>
+    <text x="630" y="119" fill="#34699c" font-size="21" font-weight="650" text-anchor="start">聚焦电子束</text>
+    <text x="630" y="151" fill="#425e70" font-size="17" font-weight="400" text-anchor="start">电子动能在源料局部转化为热。</text>
+    <text x="630" y="177" fill="#425e70" font-size="17" font-weight="400" text-anchor="start">蓝色曲线表示入射电子束。</text>
+    <rect x="613" y="212" width="6" height="22" rx="3" fill="#087e7c" stroke="none" stroke-width="2"/>
+    <text x="630" y="229" fill="#087e7c" font-size="21" font-weight="650" text-anchor="start">材料蒸气</text>
+    <text x="630" y="261" fill="#425e70" font-size="17" font-weight="400" text-anchor="start">受热源料产生蒸气，绿色箭头表示</text>
+    <text x="630" y="287" fill="#425e70" font-size="17" font-weight="400" text-anchor="start">通向不同接收面的材料通量。</text>
+    <rect x="613" y="322" width="6" height="22" rx="3" fill="#bb602e" stroke="none" stroke-width="2"/>
+    <text x="630" y="339" fill="#bb602e" font-size="21" font-weight="650" text-anchor="start">石英晶体监测</text>
+    <text x="630" y="371" fill="#425e70" font-size="17" font-weight="400" text-anchor="start">晶体接收位置与基片不同，需用</text>
+    <text x="630" y="397" fill="#425e70" font-size="17" font-weight="400" text-anchor="start">见证片校正厚度换算。</text>
+  </g>
+</svg>
+<rect y="460" width="1000" height="36" fill="#f3f7fc"/><text x="984" y="484" text-anchor="end" font-family="Microsoft YaHei, sans-serif" fill="#415f85" font-size="17">MIND 课题组  ·  朱忠赟珅</text></svg>

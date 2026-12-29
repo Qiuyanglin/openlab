@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="496" viewBox="0 0 1000 496" role="img"><title>02-溅射沉积 · MIND 课题组  ·  朱忠赟珅</title><svg xmlns="http://www.w3.org/2000/svg" width="1000" height="460" viewBox="0 0 1000 460" role="img" aria-labelledby="title desc">
+  <title id="title">磁控溅射中的两种粒子通量</title>
+  <desc id="desc">氩离子向靶运动，靶原子向基片沉积。</desc>
+  <defs>
+    <marker id="t" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#087e7c"/>
+    </marker>
+    <marker id="o" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#bb602e"/>
+    </marker>
+    <marker id="b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#34699c"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="460" fill="#fff"/>
+  <g font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+    <text x="36" y="47" fill="#173247" font-size="29" font-weight="700" text-anchor="start">磁控溅射中的两种粒子通量</text>
+    <rect x="28" y="70" width="544" height="362" rx="14" fill="#f5f8fa" stroke="#d1dde2" stroke-width="2"/>
+    <rect x="590" y="70" width="380" height="362" rx="14" fill="#f5f8fa" stroke="#d1dde2" stroke-width="2"/>
+    <rect x="99" y="98" width="98" height="34" rx="6" fill="#daaa9d" stroke="none" stroke-width="2"/>
+    <rect x="232" y="98" width="98" height="34" rx="6" fill="#9fbcd3" stroke="none" stroke-width="2"/>
+    <rect x="366" y="98" width="98" height="34" rx="6" fill="#daaa9d" stroke="none" stroke-width="2"/>
+    <text x="148" y="122" fill="#173247" font-size="18" font-weight="500" text-anchor="middle">磁极</text>
+    <text x="281" y="122" fill="#173247" font-size="18" font-weight="500" text-anchor="middle">磁极</text>
+    <text x="414" y="122" fill="#173247" font-size="18" font-weight="500" text-anchor="middle">磁极</text>
+    <rect x="76" y="143" width="414" height="24" rx="0" fill="#e3b567" stroke="none" stroke-width="2"/>
+    <text x="96" y="162" fill="#173247" font-size="18" font-weight="400" text-anchor="start">靶材</text>
+    <rect x="145" y="359" width="266" height="12" rx="0" fill="#087e7c" stroke="none" stroke-width="2"/>
+    <rect x="145" y="371" width="266" height="26" rx="0" fill="#afc1cc" stroke="none" stroke-width="2"/>
+    <text x="165" y="392" fill="#173247" font-size="18" font-weight="400" text-anchor="start">基片</text>
+    <path d="M162 247 L200 176" fill="none" stroke="#34699c" stroke-width="3" marker-end="url(#b)"/>
+    <path d="M367 241 L397 177" fill="none" stroke="#34699c" stroke-width="3" marker-end="url(#b)"/>
+    <text x="95" y="276" fill="#34699c" font-size="17" font-weight="400" text-anchor="start">氩正离子</text>
+    <text x="372" y="273" fill="#34699c" font-size="17" font-weight="400" text-anchor="start">氩正离子</text>
+    <path d="M242 177 L210 344" fill="none" stroke="#087e7c" stroke-width="3" marker-end="url(#t)"/>
+    <path d="M260 177 L299 344" fill="none" stroke="#087e7c" stroke-width="3" marker-end="url(#t)"/>
+    <path d="M278 177 L343 252 L324 344" fill="none" stroke="#087e7c" stroke-width="3" marker-end="url(#t)"/>
+    <rect x="613" y="102" width="6" height="22" rx="3" fill="#bb602e" stroke="none" stroke-width="2"/>
+    <text x="630" y="119" fill="#bb602e" font-size="21" font-weight="650" text-anchor="start">靶面附近的放电</text>
+    <text x="630" y="151" fill="#425e70" font-size="17" font-weight="400" text-anchor="start">靶后磁场约束电子，增加局部</text>
+    <text x="630" y="177" fill="#425e70" font-size="17" font-weight="400" text-anchor="start">电离概率。</text>
+    <rect x="613" y="212" width="6" height="22" rx="3" fill="#34699c" stroke="none" stroke-width="2"/>
+    <text x="630" y="229" fill="#34699c" font-size="21" font-weight="650" text-anchor="start">离子朝向靶面</text>
+    <text x="630" y="261" fill="#425e70" font-size="17" font-weight="400" text-anchor="start">正离子经靶前鞘层加速，其撞击</text>
+    <text x="630" y="287" fill="#425e70" font-size="17" font-weight="400" text-anchor="start">通过动量传递使靶表面原子逸出。</text>
+    <rect x="613" y="321" width="6" height="22" rx="3" fill="#087e7c" stroke="none" stroke-width="2"/>
+    <text x="630" y="338" fill="#087e7c" font-size="21" font-weight="650" text-anchor="start">靶原子到达基片</text>
+    <text x="630" y="370" fill="#425e70" font-size="17" font-weight="400" text-anchor="start">直线表示近似无碰撞输运，折线</text>
+    <text x="630" y="396" fill="#425e70" font-size="17" font-weight="400" text-anchor="start">表示气相碰撞改变飞行方向。</text>
+  </g>
+</svg>
+<rect y="460" width="1000" height="36" fill="#f3f7fc"/><text x="984" y="484" text-anchor="end" font-family="Microsoft YaHei, sans-serif" fill="#415f85" font-size="17">MIND 课题组  ·  朱忠赟珅</text></svg>

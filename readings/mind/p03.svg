@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="496" viewBox="0 0 1000 496" role="img"><title>03-等离子体增强与低压化学气相沉积 · MIND 课题组  ·  朱忠赟珅</title><svg xmlns="http://www.w3.org/2000/svg" width="1000" height="460" viewBox="0 0 1000 460" role="img" aria-labelledby="title desc">
+  <title id="title">前驱体如何在基片上反应成膜</title>
+  <desc id="desc">比较平行板PECVD与批式低压热壁炉的活化机制。</desc>
+  <defs>
+    <marker id="t" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#087e7c"/>
+    </marker>
+    <marker id="o" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#bb602e"/>
+    </marker>
+    <marker id="b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#34699c"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="460" fill="#fff"/>
+  <g font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+    <text x="36" y="47" fill="#173247" font-size="29" font-weight="700" text-anchor="start">前驱体如何在基片上反应成膜</text>
+    <rect x="28" y="70" width="457" height="362" rx="14" fill="#f5f8fa" stroke="#d1dde2" stroke-width="2"/>
+    <rect x="506" y="70" width="466" height="362" rx="14" fill="#f5f8fa" stroke="#d1dde2" stroke-width="2"/>
+    <text x="55" y="111" fill="#173247" font-size="23" font-weight="650" text-anchor="start">等离子体增强 CVD</text>
+    <text x="534" y="111" fill="#173247" font-size="23" font-weight="650" text-anchor="start">热驱动低压 CVD</text>
+    <rect x="85" y="143" width="340" height="15" rx="0" fill="#afc1cc" stroke="none" stroke-width="2"/>
+    <text x="254" y="191" fill="#34699c" font-size="19" font-weight="500" text-anchor="middle">含前驱体的等离子体</text>
+    <path d="M185 207 Q165 239 175 274" fill="none" stroke="#087e7c" stroke-width="3" marker-end="url(#t)"/>
+    <path d="M254 207 V274" fill="none" stroke="#087e7c" stroke-width="3" marker-end="url(#t)"/>
+    <path d="M320 207 Q344 239 337 274" fill="none" stroke="#087e7c" stroke-width="3" marker-end="url(#t)"/>
+    <rect x="105" y="283" width="300" height="9" rx="0" fill="#087e7c" stroke="none" stroke-width="2"/>
+    <rect x="105" y="292" width="300" height="20" rx="0" fill="#afc1cc" stroke="none" stroke-width="2"/>
+    <rect x="90" y="312" width="330" height="17" rx="0" fill="#dba995" stroke="none" stroke-width="2"/>
+    <text x="253" y="359" fill="#425e70" font-size="19" font-weight="400" text-anchor="middle">活性粒子在基片表面参与成膜</text>
+    <text x="253" y="394" fill="#34699c" font-size="18" font-weight="500" text-anchor="middle">等离子体提供活化渠道</text>
+    <rect x="557" y="180" width="365" height="124" rx="32" fill="#efefeb" stroke="#bb602e" stroke-width="2"/>
+    <path d="M578 162 H900 M578 324 H900" fill="none" stroke="#bb602e" stroke-width="5"/>
+    <path d="M535 241 H593" fill="none" stroke="#087e7c" stroke-width="3" marker-end="url(#t)"/>
+    <path d="M885 241 H947" fill="none" stroke="#087e7c" stroke-width="3" marker-end="url(#t)"/>
+    <rect x="621" y="201" width="11" height="79" rx="3" fill="#afc1cc" stroke="#087e7c" stroke-width="2"/>
+    <rect x="663" y="201" width="11" height="79" rx="3" fill="#afc1cc" stroke="#087e7c" stroke-width="2"/>
+    <rect x="705" y="201" width="11" height="79" rx="3" fill="#afc1cc" stroke="#087e7c" stroke-width="2"/>
+    <rect x="747" y="201" width="11" height="79" rx="3" fill="#afc1cc" stroke="#087e7c" stroke-width="2"/>
+    <rect x="789" y="201" width="11" height="79" rx="3" fill="#afc1cc" stroke="#087e7c" stroke-width="2"/>
+    <rect x="831" y="201" width="11" height="79" rx="3" fill="#afc1cc" stroke="#087e7c" stroke-width="2"/>
+    <text x="744" y="358" fill="#425e70" font-size="19" font-weight="400" text-anchor="middle">反应物沿炉管输运至受热晶圆</text>
+    <text x="744" y="394" fill="#bb602e" font-size="18" font-weight="500" text-anchor="middle">加热提供反应所需能量</text>
+  </g>
+</svg>
+<rect y="460" width="1000" height="36" fill="#f3f7fc"/><text x="984" y="484" text-anchor="end" font-family="Microsoft YaHei, sans-serif" fill="#415f85" font-size="17">MIND 课题组  ·  朱忠赟珅</text></svg>
