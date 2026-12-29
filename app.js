@@ -44,32 +44,192 @@
  <svg viewBox="0 0 64 54" width="57" height="48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M4 35h9v-16h10v16h8M32 10v34l22-17z"/><circle cx="57" cy="27" r="3" fill="white"/><path d="M60 27h4" /><path d="M20 6h28M20 49h28" stroke="#1b9c91" stroke-linecap="round"/></svg>
  <span><b>芯片设计综合实践</b><small>设计一颗 CMOS 反相器，验证它能否按时翻转。</small></span><strong>进入实践 →</strong></a>`
  // The static reading catalogue stays available even if the simulator bundle is unavailable.
- let load,failed=false
- const needs=(k,id)=>['lab','path','paths','practice','chip','topic','read'].includes(k)||(k==='library'&&id)
+ let load
+ const deferred=[]
+ const blocks=(page,ref)=>['lab','path','chip','practice'].includes(page)||(page==='read'&&ref==='lab')
  const offline='<div class="ol-unavailable" role="status">实验组件未能载入。可以先读课程，或<a href="" data-lab-retry>重新加载</a>。</div>'
  window.labOffline=()=>offline
- window.ensureLabs=(k,id,render)=>{
-   if(window.labBench||failed||!needs(k,id))return true
+ // Resolve supplemental links in place. Rendering again would discard a
+ // student's search input, reading position or active media player.
+ window.labFragment=(method,...args)=>{
+   if(window.labBench)return window.labBench[method](...args)
+   const slot=deferred.push({method,args})-1
+   return `<template data-lab-slot="${slot}"></template>`
+ }
+ function populate(){
+   for(const node of document.querySelectorAll('template[data-lab-slot]')){
+    const {method,args}=deferred[node.dataset.labSlot]
+    const content=window.labBench[method](...args)
+    if(method==='resultsFor'){
+     const summary=document.querySelector('.ol-query-summary'),empty=document.querySelector('.ol-if-no-lab')
+     if(summary)summary.textContent=content?'已找到相关站内实验':'共 0 项资源'
+     if(empty)empty.hidden=!!content
+    }
+    node.outerHTML=content
+   }
+   deferred.length=0
+ }
+ window.ensureLabs=(k,id,render,ref)=>{
+   deferred.length=0
+   const required=blocks(k,ref)
+   if(window.labBench||!(required||['paths','topic','read'].includes(k)||(k==='library'&&id)))return true
    if(!load){
     load=document.createElement('script')
-    load.src='./labs.js?v=17'
+    load.src='./labs.js?v=18'
+    let timedOut=false
     const finish=()=>{
      clearTimeout(timer)
      if(!window.labBench){
-       failed=true
        window.labBench={unavailable:true,close(){},jump:()=>'',related:()=>'',name:()=> '互动实验',
          resultsFor:()=>'',topic:()=>'<a href="#lab">互动实验 →</a>',open(el){if(el)el.innerHTML=offline}}
      }
-     const [page,subject]=location.hash.slice(1).split('/')
-     if(needs(page,subject)) render()
+     const [page,,from]=location.hash.slice(1).split('/')
+     if(blocks(page,from))render()
+     else populate()
     }
-    const timer=setTimeout(()=>{if(!window.labBench){load.onload=load.onerror=null;finish()}},8000)
-    load.onload=load.onerror=finish
+    const timer=setTimeout(()=>{if(!window.labBench){timedOut=true;finish()}},8000)
+    load.onload=()=>{if(!timedOut||!window.labBench?.unavailable)finish()}
+    load.onerror=()=>{if(!timedOut)finish()}
     document.head.append(load)
    }
-   return false
+   return !required
  }
  document.addEventListener('click',e=>{if(e.target.closest('[data-lab-retry]')){e.preventDefault();location.reload()}})
+})()
+
+;
+;(()=>{
+ // Navigation stays inside the article. A change of section is not a new page.
+ let disconnect
+ function mount(item){
+  const article=document.querySelector('.paper>.article')
+  if(!article)return
+  const figures=[...article.querySelectorAll('figure img')]
+  const chapters=[...article.querySelectorAll('h2')]
+  const bar=document.createElement('div')
+  bar.className='reading-tools'
+  bar.innerHTML=`<label><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h13"/></svg>
+    <select aria-label="跳转到章节"><option>文章目录</option></select></label>
+    <span aria-label="阅读进度"></span><button type="button" aria-label="回到文章开头" title="回到文章开头"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h14m-7 14V7m-5 5 5-5 5 5"/></svg></button>`
+  const select=bar.querySelector('select'),progress=bar.querySelector('span')
+  chapters.forEach(h=>select.add(new Option(h.textContent.trim())))
+  article.before(bar)
+  const top=()=>window.scrollTo(0,0)
+  bar.querySelector('button').onclick=top
+  select.onchange=()=>{
+   const h=chapters[select.selectedIndex-1]
+   if(h)h.scrollIntoView({block:'start'})
+   else top()
+  }
+  let frame=0
+  function measure(){
+   frame=0
+   const rect=article.getBoundingClientRect(),edge=bar.offsetHeight+12
+   const pct=Math.max(0,Math.min(100,Math.round((edge-rect.top)/Math.max(1,rect.height-innerHeight+edge)*100)))
+   bar.style.setProperty('--reading-percent',pct+'%')
+   progress.textContent=pct+'%'
+   let active=0
+   for(const h of chapters){
+    if(h.getBoundingClientRect().top>edge+8)break
+    active++
+   }
+   if(rect.bottom<=innerHeight+1)active=chapters.length
+   if(select.selectedIndex!==active)select.selectedIndex=active
+  }
+  const update=()=>{if(!frame)frame=requestAnimationFrame(measure)}
+  window.addEventListener('scroll',update,{passive:true})
+  const observer=new ResizeObserver(update)
+  observer.observe(article)
+  observer.observe(document.documentElement)
+  let viewer
+  figures.forEach((img,i)=>{
+   const size=window.LIBRARY.figures?.[img.getAttribute('src')]
+   if(size){img.width=size[0];img.height=size[1]}
+   const btn=document.createElement('button')
+   btn.type='button'
+   btn.className='figure-open'
+   btn.setAttribute('aria-label','放大图 '+(i+1)+' · '+img.alt)
+   btn.title='点击查看大图'
+   img.replaceWith(btn)
+   btn.append(img)
+   btn.onclick=()=>{
+    if(!viewer)viewer=gallery(article,figures,item.stamp)
+    viewer.show(i)
+   }
+  })
+  update()
+  disconnect=()=>{
+   window.removeEventListener('scroll',update)
+   observer.disconnect()
+   cancelAnimationFrame(frame)
+   viewer?.destroy()
+   disconnect=null
+  }
+ }
+ function gallery(article,figures,stamp){
+  const dialog=document.createElement('dialog')
+  dialog.className='figure-dialog'
+  dialog.setAttribute('aria-label','查看大图')
+  dialog.innerHTML=`<div class="figure-tools">
+   <button type="button" aria-label="上一张" title="上一张">‹</button><span aria-live="polite"></span>
+   <button type="button" aria-label="下一张" title="下一张">›</button>
+   <button type="button" aria-label="缩小">−</button><button type="button" aria-label="放大">+</button>
+   <button type="button" aria-label="关闭大图" autofocus>×</button></div>
+   <div class="figure-viewport" tabindex="0" aria-label="图片，可滚动查看细节"><div><img alt=""></div></div>
+   <div class="figure-caption"></div>`
+  document.body.append(dialog)
+  const [prev,next,minus,plus,close]=dialog.querySelectorAll('button')
+  const viewport=dialog.querySelector('.figure-viewport'),image=viewport.querySelector('img')
+  const caption=dialog.querySelector('.figure-caption'),status=dialog.querySelector('.figure-tools span')
+  if(stamp){
+   const wrap=viewport.firstElementChild
+   wrap.classList.add('marked')
+   wrap.style.setProperty('--stamp',article.style.getPropertyValue('--stamp'))
+   const credit=document.createElement('strong')
+   credit.textContent=stamp
+   caption.before(credit)
+  }
+  let index=0,zoom=1
+  function scale(level){
+   const x=(viewport.scrollLeft+viewport.clientWidth/2)/zoom
+   const y=(viewport.scrollTop+viewport.clientHeight/2)/zoom
+   zoom=level
+   viewport.classList.toggle('is-zoomed',zoom>1)
+   viewport.style.setProperty('--magnification',zoom)
+   minus.disabled=zoom===1
+   plus.disabled=zoom===4
+   viewport.scrollTo(x*zoom-viewport.clientWidth/2,y*zoom-viewport.clientHeight/2)
+  }
+  function display(i){
+   if(!figures[i])return
+   index=i
+   const original=figures[i]
+   image.alt=original.alt
+   image.src=original.currentSrc||original.src
+   const text=original.closest('figure').querySelector('figcaption')
+   caption.replaceChildren(...(text?[text.cloneNode(true)]:[original.alt]))
+   caption.scrollTop=0
+   status.textContent=(i+1)+' / '+figures.length
+   prev.disabled=i===0
+   next.disabled=i===figures.length-1
+   prev.hidden=next.hidden=figures.length===1
+   scale(1)
+  }
+  prev.onclick=()=>display(index-1)
+  next.onclick=()=>display(index+1)
+  minus.onclick=()=>scale(zoom/2)
+  plus.onclick=()=>scale(zoom*2)
+  image.onclick=()=>scale(zoom===1?2:1)
+  close.onclick=()=>dialog.close()
+  dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
+  dialog.onkeydown=e=>{
+   if(zoom!==1||e.altKey||e.ctrlKey||e.metaKey)return
+   if(e.key==='ArrowRight')display(index+1)
+   if(e.key==='ArrowLeft')display(index-1)
+  }
+  return {show(i){display(i);dialog.showModal()},destroy(){dialog.close();dialog.remove()}}
+ }
+ window.openLabReader={mount,close:()=>disconnect?.()}
 })()
 
 ;
@@ -331,11 +491,52 @@ const providerRules=[
  ['康奈尔',['cornell','康奈尔大学'],/Cornell|康奈尔/i],
  ['OpenROAD',[],/OpenROAD/i]
 ]
-const flat=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/[\s，。·、：?？_\-]/g,'')
+const normalized=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/[–—]/g,'-')
+const compact=s=>s.replace(/[\s，。·、：?？_\-]/g,'')
+const flat=s=>compact(normalized(s))
+// Keep boundaries for short Latin tokens: SRAM is not OSRAM, and SiC is not ASIC.
+// The compact form is useful for Chinese phrases, printed part numbers and full titles.
+function searchField(value){
+ const raw=normalized(value)
+ return {raw,flat:compact(raw)}
+}
+const equivalentTerms=[
+ ['s参数','sparameter','sparameters'],['lna','低噪声放大器','低噪放'],['pll','锁相环'],
+ ['pa','功率放大器','功放'],['vco','压控振荡器'],['lo','本振','本地振荡器'],
+ ['adc','模数转换器','模数转换'],['dac','数模转换器','数模转换'],['运放','运算放大器'],
+ ['sic','碳化硅'],['gan','氮化镓'],['sram','静态随机存取存储器','静态随机存储器'],
+ ['sta','静态时序分析'],['ai','人工智能'],['si','信号完整性'],['rf','射频'],
+ ['晶圆制造','硅片制造','芯片制造','芯片工艺','半导体制造','制造工艺','微电子制造','微纳加工','微制造']
+]
+const synonyms=new Map(equivalentTerms.flatMap(group=>group.map(key=>[key,group])))
+const relatedTerms=new Map([
+ ['sta',['opensta']],['rf',['rfic','rfid','rfadc','rfdac','rfi']],['gan',['ingan']],['pll',['adpll']],
+ ['ic',['集成电路','asic','rfic']],['mos',['mosfet','nmos','pmos','nmosfet','pmosfet','cmos']],
+ ['adc',['adcs','rfadc','saradc']],['dac',['dacs','idac','mdac','cdac','rfdac']],
+ ['ram',['sram','dram','mram','rram','baseram','openram']],['hbm',['hbm2','hbm2e','hbm3','hbm3e','hbm4']],
+ ['eda',['ceda','ieda']],['vlsi',['vlsida','vlsiedu','超大规模集成电路']],
+ ['芯片封装',['先进封装','三维封装','扇出封装','封装技术','封装工艺','封装测试']]
+])
+function literalTest(t){
+ if(t==='s参数')return field=>/(?:^|[^a-z0-9])s[\s-]*参数/.test(field.raw)
+ if(/^[a-z]{1,4}$/.test(t)){
+  const word=new RegExp('(?:^|[^a-z0-9])'+t+'(?=$|[^a-z0-9])')
+  return field=>word.test(field.raw)
+ }
+ return field=>field.flat.includes(t)
+}
+function concept(t){
+ const literal=literalTest(t)
+ const aliases=[...(synonyms.get(t)||[]),...(relatedTerms.get(t)||[])].filter(v=>v!==t).map(literalTest)
+ return field=>literal(field)?2:aliases.some(test=>test(field))?1:0
+}
 const sourceNames=new Map(providerRules.flatMap(([label,aliases])=>[label,...aliases].map(s=>[flat(s),label])))
 const prefixes=[...sourceNames.keys(),'esscirc','esserc'].sort((a,b)=>b.length-a.length)
 function searchTerms(query){
  return query.normalize('NFKC').trim().replace(/\s*\/\s*/g,'/')
+  .replace(/\bS[\s-]+参数/gi,'S参数').replace(/\bS[\s-]+parameters?\b/gi,'S参数')
+  .replace(/封装测试|封测/g,' 封装 测试 ')
+  .replace(/\b(CMOS|MOSFET|ADC|DAC|PLL|VCO|LNA|SRAM|FPGA|RISC-V)(?=\p{Script=Han})/giu,'$1 ')
   .replace(/\b(Analog Devices|Texas Instruments|Maxim Integrated|IEEE SSCS|ams OSRAM|Application Notes?)\b/gi,m=>m.replace(/ /g,''))
   .split(/\s+/).map(flat).filter(Boolean).flatMap(term=>{
    if(sourceNames.has(term))return [term]
@@ -343,8 +544,10 @@ function searchTerms(query){
    const prefix=prefixes.find(p=>term.startsWith(p)&&term.length>p.length&&
      (/^[\p{Script=Han}\d]/u.test(term.slice(p.length))||/\p{Script=Han}$/u.test(p)))
    return prefix?[prefix,term.slice(prefix.length)]:[term]
-  })
+  }).map(t=>/^(超?大规模(集成)?电路(设计)?|超大规模集成)$/.test(t)?'vlsi':t)
 }
+// The workshop is loaded separately, but must interpret the same technical query identically.
+window.openLabSearch={field:searchField,tests:q=>searchTerms(q).map(concept)}
 const origins=new Map(items.map(x=>{
  const info=[x.plenary?'ISSCC':x.by,x.url,x.youtube].join(' ')
  const labels=providerRules.filter(([name,,pattern])=>pattern.test(info)||
@@ -354,7 +557,7 @@ const origins=new Map(items.map(x=>{
 const providerList=[...providerRules.map(([name])=>name),'其他来源']
 const sourcesOf=arr=>providerList.filter(name=>arr.some(x=>origins.get(x.id).includes(name)))
 const comesFrom=(x,name)=>!name||origins.get(x.id).includes(name)
-function termScore(x,t,title,meta,body,compound){
+function termScore(x,t,test,fields,compound){
  if(t==='keynote'||t==='plenary')return x.plenary?10:0
  const provider=sourceNames.get(t)
  if(provider){
@@ -362,10 +565,21 @@ function termScore(x,t,title,meta,body,compound){
   // The issuer of a plenary is ISSCC. A multi-word search can also name the speaker's affiliation.
   return compound&&x.plenary&&providerRules.some(([name,,pattern])=>name===provider&&pattern.test(x.by))?4:0
  }
- if(/^(超?大规模(集成)?电路(设计)?|超大规模集成|vlsi)$/.test(t))t='vlsi'
  if(/^(?:应用笔记|applicationnotes?|应用报告)$/.test(t))return x.kind==='应用笔记'?10:0
  if((t==='微电子'||t==='微电子学'||t==='microelectronics')&&['半导体器件','微纳工艺','材料表征'].includes(field(x)))return 6
- return title.includes(t)?10:meta.includes(t)?4:body.includes(t)?1:0
+ const title=test(fields.title)
+ if(title)return title===2?10:8
+ const meta=test(fields.meta)
+ return meta?meta+2:test(fields.body)?1:0
+}
+const searchFields=new WeakMap()
+function fieldsFor(x){
+ if(!searchFields.has(x))searchFields.set(x,{
+  title:searchField(x.title),
+  meta:searchField([x.by,x.original,x.plenary?.title,x.plenary?.year,x.stamp,x.keywords,field(x),x.cat,x.kind,x.lang,x.level,x.desc,x.ext,x.license,x.youtube?'YouTube':''].join('|')),
+  body:searchField(text[x.id]||x.html?.replace(/<[^>]*>/g,' '))
+ })
+ return searchFields.get(x)
 }
 function compactRows(arr,limit){
  if(!limit||arr.length<=limit+1)return arr.map(row).join('')
@@ -383,7 +597,7 @@ function startPage(t,kind,tag){
  const prefix='#topic/'+t.id
  const starter=(id,label)=>`<a class="short" href="#read/${id}">${icon(typeIcon(index.get(id)))}<div><span>${label}</span><b>${E(index.get(id).title)}</b></div></a>`
  return `<div class="crumb"><a href="#areas">专业分区</a><i>/</i>${t.name}</div>
- <div class="subjectTitle"><div><h1>${t.name}</h1><p>${t.goal}</p></div><div class="topic-study">${window.labBench.topic(t.id)}<a class="btn outlined" href="#path/${t.id}">${icon('list',18)} 学习路线</a></div></div>
+ <div class="subjectTitle"><div><h1>${t.name}</h1><p>${t.goal}</p></div><div class="topic-study">${window.labFragment('topic',t.id)}<a class="btn outlined" href="#path/${t.id}">${icon('list',18)} 学习路线</a></div></div>
  <div class="starters"><section class="primary"><div class="etched">${smallArt(t.id)}</div><span>${icon('book',18)} 推荐主课</span><h2><a href="#read/${main.id}">${E(main.title)}</a></h2><p>${E(main.by)} · ${E(main.lang)}</p><a class="whitebtn" href="#read/${main.id}">查看课程</a></section>
  <div class="quick panel">${starter(t.video,'精选视频')}${starter(t.lab,'动手实验')}</div></div>
  <div class="switches"><div class="chips">${['',...kindsHere].map(v=>`<a class="${v==kind?'chosen':''}" href="${prefix}/${U(v)}${tag?'/'+U(tag):''}">${v||'全部'} <small>${v?all.filter(x=>x.kind==v).length:all.length}</small></a>`).join('')}</div>
@@ -406,22 +620,25 @@ function filterLibrary(k,q,c,f,tag,provider){
  const choices=tagsFor(base)
  if(k==='library')choices.unshift(savedTag)
  if(!choices.includes(tag))tag=''
- const terms=searchTerms(q),whole=flat(q)
+ const terms=searchTerms(q),tests=terms.map(concept),whole=flat(q)
  const subset=base.filter(x=>(!saved||bookmarks.has(x.id))&&(!c||field(x)===c)&&(!f||x.kind===f)&&
   comesFrom(x,provider)&&(tag===savedTag||tagMatch(x,tag)))
  const results=subset.map(x=>{
   if(!terms.length)return {x,score:0}
-  const title=flat(x.title)
+  const fields=fieldsFor(x),title=fields.title.flat
   // Exact titles take precedence over source aliases contained in the title.
-  if(whole===title||whole===flat(x.original)||whole===flat(x.plenary?.title))return {x,score:terms.length*10+1}
-  const meta=flat([x.by,x.original,x.plenary?.title,x.plenary?.year,x.stamp,x.keywords,field(x),x.cat,x.kind,x.lang,x.level,x.desc,x.ext,x.license,x.youtube?'YouTube':''].join(' '))
-  const body=flat(text[x.id]||x.html?.replace(/<[^>]*>/g,''))
-  const points=terms.map(t=>termScore(x,t,title,meta,body,terms.length>1))
-  return {x,score:points.includes(0)?-1:points.reduce((a,b)=>a+b,0)}
+  if(whole===title||whole===flat(x.original)||whole===flat(x.plenary?.title))return {x,score:terms.length*10+2}
+  const points=terms.map((t,i)=>termScore(x,t,tests[i],fields,terms.length>1))
+  const phrase=terms.length>1&&title.includes(whole)?1:0
+  return {x,score:points.includes(0)?-1:points.reduce((a,b)=>a+b,phrase)}
  }).filter(x=>x.score>=0).sort((a,b)=>b.score-a.score||areas.indexOf(field(a.x))-areas.indexOf(field(b.x))||kinds.indexOf(a.x.kind)-kinds.indexOf(b.x.kind))
  const showRelated=k==='library'&&terms.length&&!f&&!tag&&!provider
- const matches=showRelated&&!c?questions.map(([a,b],i)=>terms.every(t=>flat(a+b).includes(t))?i:-1).filter(i=>i>=0):[]
- const relatedLabs=showRelated?window.labBench?.resultsFor(q,c)||'':''
+ const matches=showRelated&&!c?questions.map(([a,b],i)=>tests.every(test=>test(searchField(a+' '+b)))?i:-1).filter(i=>i>=0):[]
+ const relatedLabs=showRelated?window.labFragment('resultsFor',q,c):''
+ const noItems=!results.length&&!matches.length
+ const summary=noItems&&relatedLabs
+  ?(window.labBench?'已找到相关站内实验':'<span class="ol-query-summary">正在查找站内实验…</span>')
+  :!results.length&&matches.length?'已找到相关问答':`共 ${results.length} 项资源`
  const title=k==='saved'?'我的收藏':course?'课程与视频':'知识库'
  const european=!c&&!saved&&(provider==='ESSCIRC / ESSERC'||terms.some(t=>sourceNames.get(t)==='ESSCIRC / ESSERC'||t==='esscirc'||t==='esserc'))
  const groups=european?conferenceGroups(results):
@@ -442,8 +659,8 @@ function filterLibrary(k,q,c,f,tag,provider){
  `<div class="filters libraryfilters">${search(q)}<select id="category" aria-label="按方向筛选"><option value="">全部方向</option>${selectOptions(cats,c)}</select><select id="format" aria-label="按类型筛选"><option value="">全部类型</option>${selectOptions(types,f)}</select><select id="provider" aria-label="按来源筛选"><option value="">全部来源</option>${selectOptions(suppliers,provider)}</select><select id="scope" aria-label="按收藏、语言、阶段或许可筛选"><option value="">更多筛选</option>${selectOptions(choices,tag)}</select></div>
  ${relatedLabs}
  ${matches.length?heading('相关问答')+`<div class="panel">${matches.map(i=>faq(i)).join('')}</div>`:''}
- <div class="stat">共 ${results.length} 项资源 ${q||f||c||tag||provider?`<a href="#${k}">清除筛选</a>`:''}</div>
- ${result||relatedLabs||matches.length?result:`<div class="empty panel">${icon(saved?'save':'search',30)}<h3>${saved&&!bookmarks.size?'还没有收藏':'没有符合条件的资源'}</h3><p>${saved&&!bookmarks.size?'在条目右侧点书签，就可以留到下次阅读。':'试试减少一个筛选条件，或缩短关键词。'}</p><a class="btn" href="#library">浏览全部资源</a></div>`}`
+ <div class="stat">${summary} ${q||f||c||tag||provider?`<a href="#${k}">清除筛选</a>`:''}</div>
+ ${noItems?`<div class="empty panel ol-if-no-lab" ${relatedLabs?'hidden':''}>${icon(saved?'save':'search',30)}<h3>${saved&&!bookmarks.size?'还没有收藏':'没有符合条件的资源'}</h3><p>${saved&&!bookmarks.size?'在条目右侧点书签，就可以留到下次阅读。':'试试减少一个筛选条件，或缩短关键词。'}</p><a class="btn" href="#library">浏览全部资源</a></div>`:result}`
 }
 function conferenceGroups(results){
  const groups=new Map()
@@ -453,6 +670,15 @@ function conferenceGroups(results){
   groups.get(year).push(result)
  }
  return [...groups].sort(([a],[b])=>(parseInt(b.slice(-4))||0)-(parseInt(a.slice(-4))||0))
+}
+// The first breadcrumb leads back to the exact list that opened this
+// detail. Shared links have no previous list, so keep their usual breadcrumb.
+let listOrigin
+function readingCrumb(){
+ const from=history.state?.openLabOrigin
+ if(!from||from.to!==location.hash||!/^#(?:library|courses|topic|qa|saved)(?:$|\/)/.test(from.hash))return '<a href="#library">知识库</a>'
+ const name=from.hash.startsWith('#qa')?'科研问答':from.hash.startsWith('#topic/')?'分区列表':'资源列表'
+ return `<a href="${E(from.hash)}" data-back-list>← 返回${name}</a>`
 }
 function detailsFor(x){
  if(x.plenary)return learning.conference(String(x.plenary.year),x.plenary.slot.split('.')[1])
@@ -474,9 +700,9 @@ function detailsFor(x){
  const nearby=[...new Set([other,...siblings,...peers,t?.course,t?.video,t?.lab,...related.sort((a,b)=>Number(b.cat===x.cat)-Number(a.cat===x.cat)).map(y=>y.id)].filter(id=>id&&id!==x.id))].slice(0,4)
  const label={'系统课程':'进入课程','动手实验':'打开实验','开源工具':'查看项目','视频讲解':'观看视频'}[x.kind]||'打开原文'
  const head=x.stamp?`<a class="attribution" title="查看同组教程" href="#library/${U(x.stamp)}">${E(x.stamp)}</a>`:`<p class="credit">${E(x.by||x.cat)}</p>`
- return `<div class="crumb"><a href="#library">知识库</a><i>/</i><a href="${t?'#topic/'+t.id:'#library//'+U(field(x))}">${E(field(x))}</a></div><div class="reading">
+ return `<div class="crumb">${readingCrumb()}<i>/</i><a href="${t?'#topic/'+t.id:'#library//'+U(field(x))}">${E(field(x))}</a></div><div class="reading">
  <article class="panel paper"><div class="titleRow"><h1>${E(x.title)}</h1>${saveBtn(x.id)}</div>${head}<p class="meta">${E(info)}</p>${x.original?`<p class="note-original">原题　${E(x.original)}</p>`:''}<p class="lead">${E(x.desc)}</p>${x.accessNote?`<p class="hint">${E(x.accessNote)}</p>`:''}
- ${/^(aalto|cad\d)/.test(x.id)?'':window.labBench.jump(x.id)}${learning.reader(x)}
+ ${/^(aalto|cad\d)/.test(x.id)?'':window.labFragment('jump',x.id)}${learning.reader(x)}
  <div class="${x.campus?'reference-only':'actions'}">${x.file?link(x.file,x.ext=='PDF'?'单独查看 PDF':'下载 '+E(x.ext),x.campus?'txt':'btn'):''}${x.url&&x.url!==learning.youtubeURL(x)?link(x.url,(x.campus?(x.lab?'论文原文':'原始出处'):x.file?'查看原始出处':x.ext==='PDF'?'查看 PDF':x.id.startsWith('cad')?'原版 Notebook':label)+icon('new',16),x.campus?'txt':x.file?'btn outlined':'btn'):''}${x.lab?link(x.lab,'实验室原文'+icon('new',16),'txt'):''}${x.md?`<a href="${E(x.md)}" download class="txt">下载 Markdown</a><a href="${E(x.svg)}" download class="txt">下载图示</a>`:''}</div>
  ${comesFrom(x,'SSCS')?'<div class="supplements">'+link(x.id.startsWith('ssci')?'https://sscs.ieee.org/education/circuit-insights/':x.id.startsWith('ssbc')?'https://sscs.ieee.org/education/sscs-video-series/the-beauty-of-circuits/':'https://sscs.ieee.org/education/','SSCS 官方课程介绍 '+icon('new',14),'txt')+'</div>':''}
   ${supplement[x.id]?`<div class="supplements">${supplement[x.id].map(([a,b])=>link(b,a+icon('new',14),'txt')).join('')}</div>`:''}
@@ -519,15 +745,27 @@ function about(){
  <h2>学习记录</h2><p>收藏与学习进度只保存在当前浏览器，不会跨设备同步。投稿单仅在本地生成，未经审核的内容不会自动上线。</p></div>`
 }
 const current=()=>location.hash.slice(1).split('/').map(decode)
+function setMenu(open){
+ $('#nav').classList.toggle('show',open)
+ const menu=$('.hamburger')
+ menu.setAttribute('aria-expanded',String(open))
+ menu.setAttribute('aria-label',open?'收起导航':'展开导航')
+}
 function render(){
+ window.openLabReader.close()
  window.labBench?.close()
  window.openLabChip?.close()
  let [k,id='',c='',f='',tag='',provider='']=current();k=k||'home'
  const active=k==='practice'?'paths':k==='chip'?'lab':k==='read'&&c==='path'?'paths':k=='topic'?'areas':k=='path'?'paths':k=='isscc'||(k=='read'&&index.get(id)?.plenary)?'courses':k=='read'?'library':k
- document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash=='#'+active))
- $('#nav').classList.remove('show');$('.hamburger').setAttribute('aria-expanded','false')
+ document.querySelectorAll('#nav a').forEach(a=>{
+  const selected=a.hash==='#'+active
+  a.classList.toggle('active',selected)
+  if(selected)a.setAttribute('aria-current','page')
+  else a.removeAttribute('aria-current')
+ })
+ setMenu(false)
  let view=''
- if(!window.ensureLabs(k,id,render)){
+ if(!window.ensureLabs(k,id,render,c)){
   root.className='wrap sub'
   root.innerHTML='<div class="ol-unavailable" role="status">正在加载实验组件… <a href="#courses">先看课程</a></div>'
   return
@@ -560,6 +798,7 @@ function render(){
   const mark=`<svg xmlns="http://www.w3.org/2000/svg" width="370" height="196"><text x="185" y="103" font-family="sans-serif" font-size="16" fill="#295184" fill-opacity="0.09" text-anchor="middle" transform="rotate(-24 185 103)">${E(index.get(id).stamp)}</text></svg>`
   $('.marked').style.setProperty('--stamp','url("data:image/svg+xml,'+U(mark)+'")')
  }
+ if(k==='read'&&view)window.openLabReader.mount(index.get(id))
  if(k==='path')study.bind(id,c)
  if(!offline&&k==='practice'&&view)window.chipPractice.mount()
  if(!offline&&k==='chip')window.openLabChip.mount(id)
@@ -601,9 +840,19 @@ function filter(){
 }
 document.addEventListener('click',e=>{
  const a=e.target.closest('a[href^="#"]')
- if(a&&a.hash!==location.hash&&!e.defaultPrevented&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey)rememberBrowse()
- const m=e.target.closest('.hamburger')
- if(m)m.setAttribute('aria-expanded',$('#nav').classList.toggle('show'))
+ if(a&&a.hash!==location.hash&&!a.target&&!e.defaultPrevented&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){
+  if(a.hasAttribute('data-back-list')){
+   e.preventDefault()
+   history.back()
+   return
+  }
+  rememberBrowse()
+  if(a.hash.startsWith('#read/')&&['library','courses','saved','topic','qa'].includes(current()[0])){
+   listOrigin={hash:location.hash,to:a.hash}
+  }
+ }
+ if(e.target.closest('.hamburger'))setMenu(!$('#nav').classList.contains('show'))
+ else if($('#nav').classList.contains('show'))setMenu(false)
  const b=e.target.closest('[data-save]')
  if(b){const id=b.dataset.save,on=toggle('saved',id)
  if(current()[0]=='saved'||$('#scope')?.value===savedTag){rememberBrowse();render()}
@@ -626,7 +875,17 @@ document.addEventListener('submit',e=>{
  $('#pitchStatus').textContent='已生成投稿单，请将下载的 JSON 文件交给课题组联络人。没有自动上传。'
  }
 })
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&$('#nav').classList.contains('show')){
+  setMenu(false)
+  $('.hamburger').focus()
+ }
+})
 window.addEventListener('hashchange',e=>{
+ if(listOrigin?.to===location.hash&&listOrigin.hash===new URL(e.oldURL).hash){
+  try{history.replaceState({...history.state,openLabOrigin:listOrigin},'')}catch{}
+ }
+ listOrigin=null
  const was=e.oldURL.split('#')[1]?.split('/'),now=current(),stay=was?.[0]=='topic'&&now[0]=='topic'&&was[1]==now[1]&&$('.switches')
  const y=stay?Math.max(84,stay.getBoundingClientRect().top):0
  render()

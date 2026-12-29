@@ -221,22 +221,29 @@ window.makeWorkshop=({demos,thumb})=>{
    const d=demos[k]
    return `<a class="bench-card g${d.section.i%4}" href="#lab/${k}"><div><small>${d.theme.name}</small><span>${level(k)}</span></div>${thumb(k)}<h3>${d.title}</h3><p>${d.question}</p></a>`
  }
- const norm=s=>s.toLowerCase().replace(/[\s–_·/²-]/g,'')
  function search(q,g,stage=''){
-   const terms=q.trim().split(/\s+/).map(norm).filter(Boolean)
-   return (g?.keys||ordered).filter(k=>{
+   const candidates=(g?.keys||ordered).filter(k=>!stage||stage===level(k))
+   if(!q.trim())return candidates
+   const {field,tests}=window.openLabSearch,terms=tests(q)
+   const ranked=[]
+   for(const k of candidates){
      const d=demos[k]
-     const text=norm([d.section.title,d.theme.name,d.title,d.question,d.chartTitle,aliases[k]||'',d.cfg.map(c=>c[1]).join(' ')].join(' '))
-     return (!stage||stage===level(k))&&terms.every(t=>text.includes(t))
-   })
+     const title=field(d.title),meta=field([d.section.title,d.section.id,d.theme.name,d.question,d.chartTitle,aliases[k]||''].join('|'))
+     // Rf denotes a feedback resistor, not radio frequency.
+     const params=field(d.cfg.map(c=>c[1]).join(' ').replace(/反馈电阻\s*Rf/g,'反馈电阻'))
+     const scores=terms.map(test=>test(title)*5||test(meta)*2||Number(Boolean(test(params))))
+     if(!scores.includes(0))ranked.push({k,score:scores.reduce((a,b)=>a+b,0)})
+   }
+   return ranked.sort((a,b)=>b.score-a.score).map(r=>r.k)
  }
  const practiceQuery=/综合实践|芯片设计实践|反相器设计|实践项目/
+ const processQuery=/从一片硅|芯片制造|制造流程|芯片生产|流片流程|芯片全流程|晶圆制造|硅片制造|芯片工艺|半导体制造|封装\s*测试|封测/
  function resultsFor(q,area){
    if(!q.trim())return ''
-   if(practiceQuery.test(q))return window.practiceBanner()
    const group=tracks.find(g=>g.title===area)
    const matching=search(q,group)
-   if(/从一片硅|芯片制造|制造流程|芯片生产|流片流程|芯片全流程/.test(q))return window.openLabChip.banner()
+   if(practiceQuery.test(q)||/^(?:CMOS\s*)?反相器$/i.test(q.trim()))return window.practiceBanner()+related(matching.slice(0,3))
+   if(processQuery.test(q)&&(!area||group?.id==='fab'))return window.openLabChip.banner()+related(matching.slice(0,3))
    if(!matching.length)return ''
    return related(matching.slice(0,3))
  }
@@ -258,7 +265,7 @@ window.makeWorkshop=({demos,thumb})=>{
  function listing(g,q,stage){
    if(practiceQuery.test(q))return '<a class="cf-study" href="#practice">综合实践 · 反相器设计 →</a>'
    const visible=search(q,g,stage)
-   if(/从一片硅|芯片制造|制造流程|芯片生产|流片流程|芯片全流程/.test(q))return '<a class="cf-study" href="#chip">从一片硅到一颗芯片 · 全流程动画 →</a>'
+   if(processQuery.test(q)&&!visible.length&&(!g||g.id==='fab'))return '<a class="cf-study" href="#chip">从一片硅到一颗芯片 · 全流程动画 →</a>'
    if(!visible.length)return `<div class="panel empty"><h3>当前条件下没有实验</h3><p>可以换个关键词或选择其他方向。</p><button class="txt" id="lab-clear">清除筛选</button></div>`
    const filtered=q.trim()||stage
    return (filtered?`<div class="match-stat" role="status">找到 ${visible.length} 个实验 <button class="txt" id="lab-clear">清除筛选</button></div>`:'')+

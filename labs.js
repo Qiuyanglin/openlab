@@ -1565,22 +1565,29 @@ window.makeWorkshop=({demos,thumb})=>{
    const d=demos[k]
    return `<a class="bench-card g${d.section.i%4}" href="#lab/${k}"><div><small>${d.theme.name}</small><span>${level(k)}</span></div>${thumb(k)}<h3>${d.title}</h3><p>${d.question}</p></a>`
  }
- const norm=s=>s.toLowerCase().replace(/[\s–_·/²-]/g,'')
  function search(q,g,stage=''){
-   const terms=q.trim().split(/\s+/).map(norm).filter(Boolean)
-   return (g?.keys||ordered).filter(k=>{
+   const candidates=(g?.keys||ordered).filter(k=>!stage||stage===level(k))
+   if(!q.trim())return candidates
+   const {field,tests}=window.openLabSearch,terms=tests(q)
+   const ranked=[]
+   for(const k of candidates){
      const d=demos[k]
-     const text=norm([d.section.title,d.theme.name,d.title,d.question,d.chartTitle,aliases[k]||'',d.cfg.map(c=>c[1]).join(' ')].join(' '))
-     return (!stage||stage===level(k))&&terms.every(t=>text.includes(t))
-   })
+     const title=field(d.title),meta=field([d.section.title,d.section.id,d.theme.name,d.question,d.chartTitle,aliases[k]||''].join('|'))
+     // Rf denotes a feedback resistor, not radio frequency.
+     const params=field(d.cfg.map(c=>c[1]).join(' ').replace(/反馈电阻\s*Rf/g,'反馈电阻'))
+     const scores=terms.map(test=>test(title)*5||test(meta)*2||Number(Boolean(test(params))))
+     if(!scores.includes(0))ranked.push({k,score:scores.reduce((a,b)=>a+b,0)})
+   }
+   return ranked.sort((a,b)=>b.score-a.score).map(r=>r.k)
  }
  const practiceQuery=/综合实践|芯片设计实践|反相器设计|实践项目/
+ const processQuery=/从一片硅|芯片制造|制造流程|芯片生产|流片流程|芯片全流程|晶圆制造|硅片制造|芯片工艺|半导体制造|封装\s*测试|封测/
  function resultsFor(q,area){
    if(!q.trim())return ''
-   if(practiceQuery.test(q))return window.practiceBanner()
    const group=tracks.find(g=>g.title===area)
    const matching=search(q,group)
-   if(/从一片硅|芯片制造|制造流程|芯片生产|流片流程|芯片全流程/.test(q))return window.openLabChip.banner()
+   if(practiceQuery.test(q)||/^(?:CMOS\s*)?反相器$/i.test(q.trim()))return window.practiceBanner()+related(matching.slice(0,3))
+   if(processQuery.test(q)&&(!area||group?.id==='fab'))return window.openLabChip.banner()+related(matching.slice(0,3))
    if(!matching.length)return ''
    return related(matching.slice(0,3))
  }
@@ -1602,7 +1609,7 @@ window.makeWorkshop=({demos,thumb})=>{
  function listing(g,q,stage){
    if(practiceQuery.test(q))return '<a class="cf-study" href="#practice">综合实践 · 反相器设计 →</a>'
    const visible=search(q,g,stage)
-   if(/从一片硅|芯片制造|制造流程|芯片生产|流片流程|芯片全流程/.test(q))return '<a class="cf-study" href="#chip">从一片硅到一颗芯片 · 全流程动画 →</a>'
+   if(processQuery.test(q)&&!visible.length&&(!g||g.id==='fab'))return '<a class="cf-study" href="#chip">从一片硅到一颗芯片 · 全流程动画 →</a>'
    if(!visible.length)return `<div class="panel empty"><h3>当前条件下没有实验</h3><p>可以换个关键词或选择其他方向。</p><button class="txt" id="lab-clear">清除筛选</button></div>`
    const filtered=q.trim()||stage
    return (filtered?`<div class="match-stat" role="status">找到 ${visible.length} 个实验 <button class="txt" id="lab-clear">清除筛选</button></div>`:'')+
@@ -4862,7 +4869,11 @@ window.drawChipPackage=(kit,s,t,m)=>{
    ]
    const fail=checks.findIndex(a=>!a[0])
    checks.push([fail<0&&x.variants.every(v=>v.ok),'通过三组条件，两个边沿均满足时限。',fail>=0?'请先处理「'+stages[fail][1]+'」中的问题。':'标称速度达标，低压长沟道下仍超时。缩短栅长或调整宽度比，同时留意最小沟道。'])
-   return {...x,checks,pass:checks[5][0],gap:m.budget-slow.worst}
+   // A good design can still be awaiting its first test, a retest after an
+   // edit, or a skipped stage. Keep the checklist and export in sync.
+   const miss=stages.findIndex((_,j)=>!state.seen[j])
+   const pass=checks[5][0],completed=state.tested&&pass&&miss<0
+   return {...x,checks,pass,miss,completed,gap:m.budget-slow.worst}
  }
  const cache=new Map()
  function restore(m){
@@ -4923,7 +4934,7 @@ window.drawChipPackage=(kit,s,t,m)=>{
  }
  const titles=['标称','短沟道','低压长沟道']
  function table(m,x){
-   return `<div class="pr-scroll"><table><thead><tr><th>测试条件</th><th>沟道 μm</th><th>上升 ns</th><th>下降 ns</th><th>余量 ns</th></tr></thead><tbody>${x.variants.map((v,j)=>`<tr><th>${titles[j]}</th><td class="${v.leff<m.min?'pr-warn':''}">${fmt(v.leff,4)}</td><td>${fmt(v.rise)}</td><td>${fmt(v.fall)}</td><td class="${v.ok?'':'pr-warn'}">${fmt(m.budget-v.worst,4)}</td></tr>`).join('')}</tbody></table></div>`
+   return `<div class="pr-scroll"><table><thead><tr><th scope="col">测试条件</th><th scope="col">沟道 <span>μm</span></th><th scope="col">上升 <span>ns</span></th><th scope="col">下降 <span>ns</span></th><th scope="col">余量 <span>ns</span></th></tr></thead><tbody>${x.variants.map((v,j)=>`<tr><th scope="row">${titles[j]}</th><td class="${v.leff<m.min?'pr-warn':''}">${fmt(v.leff,4)}</td><td>${fmt(v.rise)}</td><td>${fmt(v.fall)}</td><td class="${v.ok?'':'pr-warn'}">${fmt(m.budget-v.worst,4)}</td></tr>`).join('')}</tbody></table></div>`
  }
  function report(m,state,x){
   const a=state.s,b=state.record||start(m),v=values(m,b)
@@ -4935,9 +4946,16 @@ window.drawChipPackage=(kit,s,t,m)=>{
    '标称开关功耗　'+fmt(v.power,2)+' → '+fmt(x.power,2)+' μW',
    '最慢边沿　'+fmt(v.slow.worst)+' → '+fmt(x.slow.worst)+' ns',
    '输出线阻　'+fmt(x.nominal.traceR)+' Ω，金线电阻　'+fmt(x.nominal.wireR*1000,1)+' mΩ',
-   '',...x.variants.map((q,j)=>titles[j]+'　沟道 '+fmt(q.leff,4)+' μm，上升 '+ns(q.rise)+'，下降 '+ns(q.fall)+'，时序余量 '+fmt(m.budget-q.worst,4)+' ns'),
-   '',...x.checks.map(([pass,yes,no],j)=>stages[j][1]+'　'+(pass?'达标　'+yes:'待调整　'+no)),
-   '综合结果　'+(state.tested?(x.pass&&stages.every((_,j)=>state.seen[j])?'全部完成':x.pass?'指标通过，部分阶段未查看':'请调整后复测'):'未运行最终测试'),
+   '',state.tested?'三种条件下的测试记录':'三种条件下的预估值（当前方案尚未测试）',
+   ...x.variants.map((q,j)=>titles[j]+'　沟道 '+fmt(q.leff,4)+' μm，上升 '+ns(q.rise)+'，下降 '+ns(q.fall)+'，时序余量 '+fmt(m.budget-q.worst,4)+' ns'),
+   '',...x.checks.map(([pass,yes,no],j)=>{
+     const title=stages[j][1]+'　'
+     if(j===5&&!state.tested)return title+'待测试　请在第 6 步运行测试。'
+     if(!pass)return title+'待调整　'+no
+     if(!state.seen[j])return title+'待查看　当前指标符合要求。'
+     return title+'达标　'+yes
+   }),
+   '综合结果　'+(state.tested?(x.completed?'全部完成':x.pass?'指标通过，部分阶段未查看':'请调整后复测'):'未运行最终测试'),
    '假设　f = 100 MHz，活动因子 0.5。短沟道为曝光 +8 个百分点、扩散 +5 nm。低压长沟道为曝光 −8 个百分点、扩散 −5 nm、供电降低 6%。',
    '复盘　哪项修改带来的时序改善最大？代价是什么？',''].join('\r\n')
  }
@@ -5015,7 +5033,7 @@ window.drawChipPackage=(kit,s,t,m)=>{
     for(const btn of all('[data-step]')){
      const j=Number(btn.dataset.step)
      btn.setAttribute('aria-current',i===j?'step':'false')
-     const done=state.seen[j]&&x.checks[j][0]&&(j!==5||state.tested)
+     const done=j===5?x.completed:state.seen[j]&&x.checks[j][0]
      btn.classList.toggle('met',!!done)
      btn.querySelector('i').textContent=done?'✓':'0'+(j+1)
     }
@@ -5024,17 +5042,16 @@ window.drawChipPackage=(kit,s,t,m)=>{
     for(const btn of all('[data-answer]'))btn.setAttribute('aria-pressed',String(state.answer[+btn.dataset.answer]===+btn.value))
     $('.pr-image svg').innerHTML=diagram(m,state,x,i,frame,vin)
     $('.pr-metrics').innerHTML=metrics(x).map(([label,n])=>`<div><span>${label}</span><b>${n}</b></div>`).join('')
-    const waiting=i===5&&!state.tested,miss=stages.findIndex((_,j)=>!state.seen[j])
-    const completed=i===5&&state.tested&&pass&&miss<0
+    const waiting=i===5&&!state.tested,{miss,completed}=x
     const feedback=$('.pr-feedback')
-    feedback.dataset.result=waiting?'ready':pass?'pass':'fail'
+    feedback.dataset.result=waiting||(i===5&&pass&&!completed)?'ready':pass?'pass':'fail'
     feedback.textContent=waiting?'点击「运行测试」核对三个条件和全部设计要求。':
-      (completed?'实践完成　':pass?'达标　':'待调整　')+(pass?yes:no)+(i===5&&pass&&miss>=0?'请查看「'+stages[miss][1]+'」后完成实践。':'')
+      (i===5&&completed?'实践完成　':pass?'达标　':'待调整　')+(pass?yes:no)+(i===5&&pass&&miss>=0?'请查看「'+stages[miss][1]+'」后完成实践。':'')
     const result=$('.pr-check')
     result.hidden=i!==5||!state.tested
     if(!result.hidden){
      result.innerHTML='<h3>三种条件下的测试记录</h3>'+table(m,x)+
-      '<div class="pr-links">'+x.checks.slice(0,5).map(([ok],j)=>`<button data-go="${j}" class="${ok?'':'pr-warn'}">${ok?'✓':'↗'} ${stages[j][1]}</button>`).join('')+'</div>'+
+      '<div class="pr-links">'+x.checks.slice(0,5).map(([ok],j)=>`<button data-go="${j}" class="${ok?'':'pr-warn'}">${!ok?'↗':state.seen[j]?'✓':'待查看 ·'} ${stages[j][1]}</button>`).join('')+'</div>'+
       (completed?'<p>试着复盘改善最大的那一次调整。你牺牲了什么？<button class="txt" id="pr-continue">换一个设计要求 →</button></p>':'')
     }
     const before=state.record||start(m),v=values(m,before)
@@ -5090,7 +5107,7 @@ window.drawChipPackage=(kit,s,t,m)=>{
     case 'pr-next':
      if(i!==5)return show(i+1)
      state.tested=true;update();save()
-     $('.pr-feedback').scrollIntoView({block:'nearest'})
+     $('.pr-feedback').scrollIntoView({block:matchMedia('(max-width:980px)').matches?'start':'nearest'})
      break
     case 'pr-back':if(i>0)show(i-1);break
     case 'pr-take':state.record={...state.s};update();save('已记录当前参数。');break

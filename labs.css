@@ -406,7 +406,7 @@
 .pr-delta,.pr-scroll{margin:14px 0}
 .pr-delta b{font-size:16px}
 .pr-scroll{overflow:auto}
-.pr table{width:100%;border-collapse:collapse;font-size:15px;white-space:nowrap;text-align:right}
+.pr table{width:100%;min-width:0;border-collapse:collapse;font-size:15px;white-space:nowrap;text-align:right}
 .pr th,.pr td{padding:10px;border-bottom:1px solid var(--edge)}
 .pr tr th:first-child{text-align:left}
 .pr thead{background:#f3f7fc}
@@ -453,6 +453,13 @@
  .pr table th,.pr table td{padding:7px}
  .pr-switches button{padding:4px 7px;font-size:13px}
  .pr .pr-top button{font-size:13px}
+ .pr-feedback{scroll-margin-top:12px}
+}
+@media(max-width:520px){
+ .pr table{font-size:clamp(12px,3.4vw,14px)}
+ .pr table th,.pr table td{padding:7px 2px;text-align:center}
+ .pr table tr th:first-child{text-align:center}
+ .pr thead span{display:block;font-weight:400}
 }
 @media(max-width:370px){
  .pr article{padding:10px}

@@ -90,7 +90,7 @@ window.setupLearning=({items,index,icon,E,link,row,saveBtn})=>{
     '# https://github.com/KwantaeKim/ELEC-E3530/blob/main/CAD'+n+'.ipynb','',window.aaltoCode[n]
  ].join('\n')
  function companion(x){
-   const links=window.labBench.related(labsFor[x.id])
+   const links=window.labFragment('related',labsFor[x.id])
    if(!cadIds.includes(x.id)){
       const follow=x.id==='aalto'?cadIds:x.id==='aalto-ic'?['aalto-mos','aalto-feedback']:[]
       return links+video(x)+(follow.length?`<section class="notelist"><h2>${x.id==='aalto'?'配套实验 · 从滤波器到 ADC':'器件与反馈演示'}</h2>${follow.map(k=>row(index.get(k))).join('')}</section>`:'')
@@ -137,9 +137,24 @@ window.setupStudy=({routes,index,E,icon,list,resourceRow})=>{
  const stageFor=(r,key)=>r.steps.find(s=>s.key===key)||r.steps[0]
  const digits=n=>String(n).padStart(2,'0')
  const ticks=(r,s)=>`<span class="step-index" data-tick="${keyOf(r,s)}">${digits(r.steps.indexOf(s)+1)}</span>`
+ // Reuse the saved reading position only for a direct, same-tab round trip.
+ // Shared reading URLs and modified clicks still follow their normal href.
+ let stageReading=null
+ document.addEventListener('click',e=>{
+   const a=e.target.closest('a')
+   if(!a||e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||a.target)return
+   if(a.hasAttribute('data-study-back')&&stageReading===location.hash){
+     e.preventDefault()
+     stageReading=null
+     history.back()
+     return
+   }
+   stageReading=a.closest('.study-intro')&&a.hash.startsWith('#read/')?a.hash:null
+ })
+ window.addEventListener('hashchange',()=>{if(stageReading!==location.hash)stageReading=null})
  function back(id,key){
    const r=routeFor(id),step=r?.steps.find(s=>s.key===key)
-   return step?`<a class="path-back" href="${url(r,step)}">← 返回${E(r.name)} · ${E(step.title)}</a>`:''
+   return step?`<a class="path-back" data-study-back href="${url(r,step)}">← 返回${E(r.name)} · ${E(step.title)}</a>`:''
  }
  function studyGuide(guide,trail){
    if(!guide)return ''
@@ -188,7 +203,12 @@ window.setupStudy=({routes,index,E,icon,list,resourceRow})=>{
    </div>
    <div class="study" data-route="${r.id}">
     <aside class="stage-nav panel" aria-label="路线目录">${nav}</aside>
-    <label class="stage-select"><span>切换阶段</span><select id="stage-select">${options}</select></label>
+    <div class="stage-select" role="group" aria-label="本阶段导航">
+      <select id="stage-select" aria-label="切换阶段">${options}</select>
+      <button type="button" data-study-jump="intro">资料</button>
+      <button type="button" data-study-jump="practice">实验</button>
+      <button type="button" data-study-jump="quiz">自测</button>
+    </div>
     <div class="stage">
      <section class="study-intro panel">
       <div class="step"><b>${s.level}　·　第 ${i+1} 阶段</b><label><input type="checkbox" data-progress="${keyOf(r,s)}"> 已完成</label></div>
@@ -232,8 +252,8 @@ window.setupStudy=({routes,index,E,icon,list,resourceRow})=>{
      const checked=progress.has(tag.dataset.tick)
      tag.textContent=checked?'✓':digits(i+1)
      tag.closest('a').classList.toggle('is-done',checked)
-     const option=element.querySelector('select').options[i]
-     option.textContent=(checked?'✓ ':digits(i+1)+'　')+r.steps[i].title
+     const option=element.querySelector('#stage-select').options[i]
+     option.textContent=(checked?'✓ ':'')+digits(i+1)+'　'+r.steps[i].title
    })
  }
  function bind(id,key){
@@ -250,7 +270,19 @@ window.setupStudy=({routes,index,E,icon,list,resourceRow})=>{
      pane.querySelector('[data-lab-full]').href='#lab/'+k
      window.labBench.open(pane.querySelector('#practice'),k)
    }
-   for(const btn of buttons)btn.onclick=()=>{if(btn.getAttribute('aria-pressed')!=='true')play(btn.dataset.practice)}
+   for(const btn of buttons)btn.onclick=()=>{
+     if(btn.getAttribute('aria-pressed')==='true')return
+     play(btn.dataset.practice)
+     // Keep the experiment in this history entry, independent of completion or new visits.
+     try{history.replaceState({...history.state,studyLab:btn.dataset.practice},'')}catch{}
+   }
+   for(const btn of document.querySelectorAll('[data-study-jump]'))btn.onclick=()=>{
+     const section=document.querySelector('.study-'+btn.dataset.studyJump)
+     const heading=section.querySelector('h2')
+     heading.tabIndex=-1
+     heading.focus({preventScroll:true})
+     section.scrollIntoView({block:'start'})
+   }
    document.querySelector('#stage-select').onchange=e=>{location.hash=url(r,stageFor(r,e.target.value))}
    document.querySelector('#step-forward').onclick=e=>{
      if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return
@@ -258,7 +290,8 @@ window.setupStudy=({routes,index,E,icon,list,resourceRow})=>{
      if(!box.checked)box.click()
    }
    update()
-   play(s.labs[0][0])
+   const selected=history.state?.studyLab
+   play(s.labs.some(([id])=>id===selected)?selected:s.labs[0][0])
  }
  return {page,back,bind,update}
 }

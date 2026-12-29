@@ -173,9 +173,12 @@
 @media(max-width:930px){
  .study{grid-template-columns:minmax(0,1fr);gap:14px}
  .stage-nav{display:none}
- .stage-select{display:flex;gap:12px;font-size:14px;color:var(--muted)}
- .stage-select span{white-space:nowrap}
- .stage-select select{color:var(--ink);font-size:15px;min-width:0;flex:1}
+ .stage-select{display:flex;gap:3px;position:sticky;top:0;z-index:4;padding:6px;background:#fff;border:1px solid var(--edge);border-radius:11px;box-shadow:0 3px 12px #1124440a}
+ .stage-select select{color:var(--ink);font-size:16px;min-width:0;flex:1;height:42px;text-overflow:ellipsis;padding:0 6px}
+ .stage-select button{font-size:14px;min-height:44px;min-width:44px;border-radius:7px;color:var(--blue);font-weight:600}
+ .stage-select button:is(:hover,:focus-visible){background:#edf4ff}
+ .study :is(.study-intro,.study-practice,.study-quiz){scroll-margin-top:68px}
+ .study .stage h2:focus{outline:none}
  .study-total{width:160px}
  .study-heading{margin-bottom:20px}
 }
