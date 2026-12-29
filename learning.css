@@ -1,7 +1,7 @@
 /* Official campus photograph with a responsive blue overlay. */
 .hero{background:#082353;isolation:isolate}
 .hero:before,.hero:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1}
-.hero:before{background:url("./fics-campus.png") 67% 12%/cover no-repeat;filter:saturate(.76) contrast(1.02)}
+.hero:before{background:url("./campus-1600.webp") 67% 12%/cover no-repeat;filter:saturate(.76) contrast(1.02)}
 .hero:after{background:linear-gradient(90deg,#031942 0%,rgba(5,34,81,.98) 20%,rgba(6,43,99,.92) 36%,rgba(11,58,125,.65) 49%,rgba(26,82,163,.16) 70%,rgba(15,77,160,.12)),linear-gradient(0deg,#071f4c70,transparent 58%)}
 .hero .heroArt{display:none}
 .heroText{padding:57px 0 52px}
@@ -70,6 +70,7 @@
 @media(max-width:760px){
  .heroText{padding:38px 0 32px}
  .hero:before{background-position:68% top}
+ .hero:before{background-image:url("./campus-720.webp")}
  .hero:after{background:linear-gradient(90deg,#061e49fa 0%,#092f69d9 48%,#1553a34d),linear-gradient(0deg,#08265ae6 0%,transparent 60%)}
  .confstrip{gap:4px 11px;padding:15px 14px;flex-wrap:wrap}
  .confstrip span{font-size:16px;gap:6px}
@@ -208,4 +209,17 @@
  .study .ld-readings span{font-size:11px}
  .study .study-intro>p,.study .study-quiz>p{font-size:15px}
  .study-next .btn{font-size:14px;padding-inline:13px}
+}
+.study-guide{margin:18px 0 12px;padding:15px 19px;background:#f3f7fd;border-left:3px solid #3773d5;border-radius:0 10px 10px 0;color:#314d71;overflow-wrap:anywhere}
+.study-guide h3{font-size:16px;line-height:1.55;color:#143969}
+.study-guide ol{margin:9px 0 0;padding-left:1.45em;font-size:15px;line-height:1.75}
+.study-guide li::marker{font-weight:650;color:#2759a7}
+.study-guide li+li{margin-top:7px}
+.study-guide a{color:#1454bb;text-underline-offset:3px}
+.study-guide a:is(:hover,:focus-visible){text-decoration:underline}
+.study .study-extra+.study-extra summary{padding-bottom:12px}
+.study .study-extra:has(+.study-extra) summary{padding-bottom:12px}
+@media(max-width:520px){
+ .study-guide{margin:14px 0 10px;padding:12px}
+ .study-guide ol{font-size:14px}
 }

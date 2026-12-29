@@ -1,3 +1,16 @@
+// Kwantae Kim, CAD3, CAD4, CAD5, CAD6, CAD8, CAD9. Original Python cells only.
+// Source: https://github.com/KwantaeKim/ELEC-E3530
+window.aaltoCode = {
+  "license": "MIT License\n\nCopyright (c) 2026 Kwantae Kim\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n",
+  "3": "import numpy as np, matplotlib.pyplot as plt, pandas as pd\nfrom scipy import signal\nfrom matplotlib.ticker import EngFormatter\n\n\"\"\"Import simulated data (tsv)\"\"\"\n# df = pd.read_csv(\"cad3_data.tsv\", sep=\"\\t\", header=None)\n\nplt_fmin, plt_fmax, w0 = 1e3, 1e6, 2 * np.pi * 100e3\nfreq = np.logspace(np.log10(plt_fmin), np.log10(plt_fmax), 1000)\n\nsys = signal.TransferFunction([w0**2], [1, w0/0.5, w0**2])\n_, mag, _ = signal.bode(sys, 2 * np.pi * freq)\n\nplt.figure(figsize=(4, 3), dpi=300)\nplt.semilogx(freq, mag, \"-\", color=\"black\", lw=1.5, label=\"Q = 0.5 (Theory)\")\n\n\"\"\"Plot simulated data (tsv)\"\"\"\n# plt.semilogx(df[0], df[1], \"--\", color=\"red\", lw=1, label=\"Simulated\")\n\nplt.xlabel(\"Frequency [Hz]\"); plt.ylabel(\"Magnitude [dB]\")\nplt.xlim(plt_fmin, plt_fmax); plt.ylim(-50, 20)\nplt.grid(True, which=\"both\", lw=0.3)\nplt.legend(framealpha=1, edgecolor=\"black\")\nplt.gca().xaxis.set_major_formatter(EngFormatter(places=0))\nplt.tight_layout(); plt.show()\n\nimport numpy as np, matplotlib.pyplot as plt, pandas as pd\nfrom scipy import signal\nfrom matplotlib.ticker import EngFormatter\n\n\"\"\"Import simulated data (tsv)\"\"\"\n# df = pd.read_csv(\"cad3_tran.tsv\", sep=\"\\t\", header=None)\n\nplt_tmax, w0 = 20e-6, 2 * np.pi * 100e3\nv_step, v_offset = 50e-3, 400e-3\t\t\t# Adjust these values based on the simulated output\nt = np.linspace(0, plt_tmax, 1000)\n\nsys = signal.TransferFunction([w0**2], [1, w0/0.5, w0**2])\n_, y = signal.step(sys, T=t)\n\nplt.figure(figsize=(4, 3), dpi=300)\nplt.plot(t, v_offset+y*v_step, \"-\", color=\"black\", lw=1.5, label=\"Q = 0.5 (Theory)\")\n\n\"\"\"Plot simulated data (tsv)\"\"\"\n# plt.plot(df[0], df[2], \"--\", color=\"red\", lw=1, label=\"Simulated\")\n\nplt.xlabel(\"Time [s]\"); plt.ylabel(\"Amplitude [V]\")\nplt.xlim(0, plt_tmax); plt.ylim(v_offset, v_offset+1.5*v_step)\nplt.grid(True, lw=0.3)\nplt.legend(framealpha=1, edgecolor=\"black\")\nplt.gca().xaxis.set_major_formatter(EngFormatter(places=0))\nplt.tight_layout(); plt.show()",
+  "4": "import numpy as np, matplotlib.pyplot as plt, pandas as pd\nfrom scipy import signal\nfrom matplotlib.ticker import EngFormatter\n\n\"\"\"Import simulated data (tsv)\"\"\"\n# df = pd.read_csv(\"cad4_data.tsv\", sep=\"\\t\", header=None)\n\nplt_fmin, plt_fmax, w0 = 1e3, 1e6, 2 * np.pi * 100e3\nfreq = np.logspace(np.log10(plt_fmin), np.log10(plt_fmax), 1000)\n\nsys_num, sys_den = signal.cheby1(2, 1, w0, analog=True)\nsys = signal.TransferFunction(sys_num, sys_den)\n_, mag, _ = signal.bode(sys, 2 * np.pi * freq)\n\nplt.figure(figsize=(4, 3), dpi=300)\nplt.semilogx(freq, mag, \"-\", color=\"black\", lw=1.5, label=\"Chebyshev 1dB (Theory)\")\n\n\"\"\"Plot simulated data (tsv)\"\"\"\n# plt.semilogx(df[0], df[1], \"--\", color=\"red\", lw=1, label=\"Simulated\")\n\nplt.xlabel(\"Frequency [Hz]\"); plt.ylabel(\"Magnitude [dB]\")\nplt.xlim(plt_fmin, plt_fmax); plt.ylim(-50, 20)\nplt.grid(True, which=\"both\", lw=0.3)\nplt.legend(framealpha=1, edgecolor=\"black\")\nplt.gca().xaxis.set_major_formatter(EngFormatter(places=0))\nplt.tight_layout(); plt.show()\n\nimport numpy as np, matplotlib.pyplot as plt, pandas as pd\nfrom scipy import signal\nfrom matplotlib.ticker import EngFormatter\n\n\"\"\"Import simulated data (tsv)\"\"\"\n# df = pd.read_csv(\"cad4_tran.tsv\", sep=\"\\t\", header=None)\n\nplt_tmax, w0 = 20e-6, 2 * np.pi * 100e3\nv_step, v_offset = 50e-3, 400e-3\t\t\t# Adjust these values based on the simulated output\nt = np.linspace(0, plt_tmax, 1000)\n\nsys_num, sys_den = signal.cheby1(2, 1, w0, analog=True)\nsys = signal.TransferFunction(sys_num, sys_den)\n_, y = signal.step(sys, T=t)\n\nplt.figure(figsize=(4, 3), dpi=300)\nplt.plot(t, v_offset+y*v_step, \"-\", color=\"black\", lw=1.5, label=\"Chebyshev 1dB (Theory)\")\n\n\"\"\"Plot simulated data (tsv)\"\"\"\n# plt.plot(df[0], df[2], \"--\", color=\"red\", lw=1, label=\"Simulated\")\n\nplt.xlabel(\"Time [s]\"); plt.ylabel(\"Amplitude [V]\")\nplt.xlim(0, plt_tmax); plt.ylim(v_offset, v_offset+1.5*v_step)\nplt.grid(True, lw=0.3)\nplt.legend(framealpha=1, edgecolor=\"black\")\nplt.gca().xaxis.set_major_formatter(EngFormatter(places=0))\nplt.tight_layout(); plt.show()",
+  "5": "import numpy as np, matplotlib.pyplot as plt, pandas as pd\nfrom matplotlib.ticker import EngFormatter\n\n\"\"\"Import simulated data (tsv)\"\"\"\n# df = pd.read_csv(\"cad5_data.tsv\", sep=\"\\t\", header=None)\n\nfs, fmax = 1e6, 10e6\nf = np.linspace(0, fmax, 10000)\nH = 0.5 + 0.5 * np.sinc(f/(2*fs)) * np.exp(-1j*np.pi*f/(2*fs))\n\nfig, (ax1, ax2) = plt.subplots(2, 1, figsize=(4, 6), sharex=True, dpi=300)\n\n# AC Magnitude response\nax1.plot(f, 20*np.log10(np.abs(H)), lw=2.5, c='black', label='Theory')\nax1.axhline(20*np.log10(0.5), c='red', ls=':')\nax1.set(ylim=(-10, 2), ylabel='Magnitude (dB)')\n\n# AC Phase response\nax2.plot(f, np.angle(H, deg=True), lw=2.5, c='black', label='Theory')\nax2.set(xlim=(0, fmax), ylim=(-90, 90), xlabel='Frequency (Hz)', ylabel='Phase (deg)')\nax2.xaxis.set_major_formatter(EngFormatter(places=0))\n\n\"\"\"Plot simulated data (tsv)\"\"\"\n# ax1.plot(df[0], df[1], \"--y\", lw=1, label='Simulated')    # Magnitude\n# ax2.plot(df[0], df[2], \"--y\", lw=1, label='Simulated')    # Phase\n\nfor ax in (ax1, ax2):\n    ax.grid(True, ls='--', alpha=0.6)\n    ax.legend()\n\nplt.tight_layout(h_pad=0.5)\nplt.show()",
+  "6": "import numpy as np, matplotlib.pyplot as plt, pandas as pd\nfrom scipy import signal\nfrom matplotlib.ticker import EngFormatter\n\n\"\"\"Import simulated data (tsv)\"\"\"\n# df = pd.read_csv(\"cad6_data.tsv\", sep=\"\\t\", header=None)\n\nfs = 1e6\nplt_fmin, plt_fmax = 1e3, 1e7\nf = np.logspace(np.log10(plt_fmin), np.log10(plt_fmax), 1000)\n\n# 1st-order RC LPF\nR, C = 1e6, 1e-12\nwc = 1/(R*C)\n_, H_LPF = signal.freqs([1], [1/wc, 1], worN=2*np.pi*f)\n\n# Track-and-hold\nH_TH = 0.5 + 0.5 * np.sinc(f/(2*fs)) * np.exp(-1j*np.pi*f/(2*fs))\n\n# Sample-and-hold\nH_SH = np.sinc(f/fs) * np.exp(-1j*np.pi*f/fs)\n\nplt.figure(figsize=(4, 3), dpi=300)\nplt.semilogx(f, 20*np.log10(np.abs(H_LPF)), \"--\", color='black', lw=1, label=\"Theory (RC LPF)\")\n\n\"\"\"Plot chosen sampling theory\"\"\"\n# plt.semilogx(f, 20*np.log10(np.abs(H)), \"-.\", color='gray', lw=1, label=\"Theory (Sampling)\")\n\n\"\"\"Plot simulated data (tsv)\"\"\"\n# plt.semilogx(df[0], df[1], \"-\", color='red', lw=1, label=\"Simulated SC Filter\")\n\nplt.xlabel(\"Frequency [Hz]\"); plt.ylabel(\"Magnitude [dB]\")\nplt.xlim(plt_fmin, plt_fmax); plt.ylim(-50, 20)\nplt.grid(True, which=\"both\", lw=0.3)\nplt.legend(framealpha=1, edgecolor=\"black\")\nplt.gca().xaxis.set_major_formatter(EngFormatter(places=0))\nplt.tight_layout(); plt.show()\n",
+  "8": "import numpy as np\nfrom matplotlib.ticker import EngFormatter\n\ndef coherent_sampling(fin, Fs, N):\n    \"\"\"\n    Returns the adjusted input frequency for coherent sampling.\n\n    Parameters:\n        fin  : input frequency (Hz)\n        Fs   : sample rate (Hz)\n        N    : number of samples\n\n    Returns:\n        Adjusted fin (Hz) such that M/N = fin/Fs, where M is the nearest prime to N*fin/Fs.\n    \"\"\"\n    x = int(np.ceil(N * fin / Fs))\n    primes = [n for n in range(2, x*2) if all(n % i for i in range(2, n))]\n    M = primes[np.argmin(np.abs(np.array(primes) - x))]\n    return Fs * M / N\n\nfmt = EngFormatter(places=6)\nprint(f\"Adjusted f_in: {fmt(coherent_sampling(100e3, 1e6, 2**8))}Hz\")",
+  "9": "import numpy as np, matplotlib.pyplot as plt, pandas as pd\nfrom matplotlib.ticker import EngFormatter\n\n\"\"\"Import simulated data (tsv)\"\"\"\n# df = pd.read_csv(\"cad9.tsv\", sep=\"\\t\", header=None)\n# nd_sim   = df.iloc[:, 0].values\n# enob_sim = df.iloc[:, 1].values\n\n# ADC parameters\nN    = 8\nVFS  = 1.0\nfs   = 1e6\n\n# Derived\nLSB   = VFS / 2**N\nPq    = LSB**2 / 12            # quantization noise power\nPs    = VFS**2 / 8             # full-scale sinusoid signal power\nP_nd  = Pq                     # ideal case: noise+distortion = quantization only\n\n# Sweep nd [V/sqrt(Hz)]\nnd = np.logspace(-8, -4, 200)\n\nSNDR_dB = 10 * np.log10(Ps / (P_nd + nd**2 * fs/2))\nENOB    = (SNDR_dB - 1.76) / 6.02\n\n# Plot\nplt.figure(figsize=(4, 3), dpi=300)\nplt.semilogx(nd, ENOB, 'b-', linewidth=2, label='Theoretical ENOB')\n# plt.semilogx(nd_sim, enob_sim, 'r--', linewidth=1, label='Simulated ENOB')\n# plt.semilogx(nd_sim, enob_sim, 'ro', markersize=4, markerfacecolor='none')\nplt.xlabel('Noise density [V/√Hz]')\nplt.gca().xaxis.set_major_formatter(EngFormatter(places=0))\nplt.ylabel('ENOB  [bits]')\nplt.grid(True, which='both', alpha=0.3)\nplt.legend()\nplt.tight_layout()\nplt.show()"
+};
+
+;
 'use strict'
 window.setupLearning=({items,index,icon,E,link,row,saveBtn})=>{
  const talks=items.filter(x=>x.plenary),years=[...new Set(talks.map(x=>String(x.plenary.year)))].sort().reverse()
@@ -128,18 +141,41 @@ window.setupStudy=({routes,index,E,icon,list,resourceRow})=>{
    const r=routeFor(id),step=r?.steps.find(s=>s.key===key)
    return step?`<a class="path-back" href="${url(r,step)}">← 返回${E(r.name)} · ${E(step.title)}</a>`:''
  }
+ function studyGuide(guide,trail){
+   if(!guide)return ''
+   const steps=guide.steps.map(([action,id,label])=>{
+     const ref=index.get(id)
+     const link=ref?` <a href="#read/${ref.id}${trail}">${E(label)}${ref.requiresYT?'（视频可能需 VPN）':''} →</a>`:''
+     return `<li>${E(action)}${link}</li>`
+   })
+   return `<section class="study-guide"><h3>${E(guide.title)}</h3><ol>${steps.join('')}</ol></section>`
+ }
+ function studyReadings(stage,cards){
+   const notes=stage.extra.filter(k=>index.get(k).kind==='应用笔记')
+   const extra=stage.extra.filter(k=>index.get(k).kind!=='应用笔记')
+   const fold=(title,ids,content,cls='')=>ids.length?
+     `<details class="study-extra${cls}"><summary>${E(title)} · ${ids.length} 项 ${icon('plus',17)}</summary>${content}</details>`:''
+   const parts=[fold('应用笔记',notes,cards(notes),' study-notes')]
+   // Lab associations are appended at build time. Keep unassigned readings accessible by level.
+   const remaining=new Set(extra)
+   for(const {title,ids=[],lab} of stage.readingGroups||[]){
+     const entries=extra.filter(k=>remaining.has(k)&&(ids.includes(k)||(lab&&index.get(k).companion===lab)))
+     entries.forEach(k=>remaining.delete(k))
+     parts.push(fold(title,entries,cards(entries)))
+   }
+   const further=['入门','进阶'].map(level=>{
+     const entries=[...remaining].filter(k=>index.get(k).level===level)
+     return entries.length?`<section class="study-more"><h3>${level} · ${entries.length} 项</h3>${cards(entries)}</section>`:''
+   }).join('')
+   parts.push(fold('延伸阅读',[...remaining],further))
+   return parts.join('')
+ }
  function page(id,key){
    const r=routeFor(id)
    if(!r)return ''
    const s=stageFor(r,key),i=r.steps.indexOf(s)
    const all=r.steps.length,trail='/path/'+id+'/'+s.key
    const cards=ids=>ids.map(k=>resourceRow(index.get(k),trail)).join('')
-   const notes=s.extra.filter(k=>index.get(k).noteLab)
-   const extra=s.extra.filter(k=>!index.get(k).noteLab)
-   const further=['入门','进阶'].map(level=>{
-     const entries=extra.filter(k=>index.get(k).level===level)
-     return entries.length?`<section class="study-more"><h3>${level} · ${entries.length} 项</h3>${cards(entries)}</section>`:''
-   }).join('')
    const groups=levels.map(level=>[level,r.steps.filter(x=>x.level===level)])
    const nav=groups.map(([level,steps])=>`<div><h3>${level}</h3>${steps.map(step=>
      `<a href="${url(r,step)}" ${s===step?'aria-current="step"':''}>${ticks(r,step)}<span>${E(step.title)}</span></a>`).join('')}</div>`).join('')
@@ -157,11 +193,11 @@ window.setupStudy=({routes,index,E,icon,list,resourceRow})=>{
      <section class="study-intro panel">
       <div class="step"><b>${s.level}　·　第 ${i+1} 阶段</b><label><input type="checkbox" data-progress="${keyOf(r,s)}"> 已完成</label></div>
       <h2>${E(s.title)}</h2><p>${E(s.task)}</p>
+      ${studyGuide(s.guide,trail)}
       ${r.id==='fab'?'<a class="cf-study" href="#chip">从一片硅到一颗芯片 · 全流程动画 →</a>':''}
       <h3 class="study-part">核心资料</h3>
       <div class="study-core">${cards(s.read)}</div>
-      ${notes.length?`<details class="study-extra study-notes"><summary>应用笔记 · ${notes.length} 项 ${icon('plus',17)}</summary>${cards(notes)}</details>`:''}
-      ${extra.length?`<details class="study-extra"><summary>延伸阅读 · ${extra.length} 项 ${icon('plus',17)}</summary>${further}</details>`:''}
+      ${studyReadings(s,cards)}
      </section>
      <section class="study-practice panel">
       <div class="practice-head"><h2>互动实验</h2><a class="txt" data-lab-full href="#lab/${s.labs[0][0]}">独立打开 ↗</a></div>

@@ -1,4 +1,1653 @@
 'use strict'
+window.makeFilters=({hz,fmt,stat,plot})=>{
+ const pi=Math.PI,amp=n=>fmt(n)+' dB',us=n=>fmt(n)+' µs'
+ const ticks=(end,n=4,start=0)=>Array.from({length:n+1},(_,i)=>fmt(start+i*(end-start)/n))
+ const down=(top,low=0)=>ticks(low,4,top)
+ const filter='滤波器设计',faxis='频率 (Hz) · 对数刻度',gain='增益 (dB)',xnorm='归一化频率 f / fₚ'
+ const f0=['f','固有频率 f₀',1,20,1,5,v=>hz(v*1000)]
+ const q=['q','品质因数 Q',0.3,4,0.01,0.71,v=>fmt(v)]
+ const ripple=['rp','通带衰减上限',0.1,3,0.1,1,amp]
+ const rc=[['r','电阻 R',1,50,1,10,v=>v+' kΩ'],['c','电容 C',1,50,1,10,v=>v+' nF']]
+ const eps=rp=>Math.expm1(rp*Math.LN10/10)
+ const butter=(n,rp,z)=>10*Math.log10(1+eps(rp)*z**(2*n))
+ const cheby=(n,rp,z)=>10*Math.log10(1+eps(rp)*(z<=1?Math.cos(n*Math.acos(z)):Math.cosh(n*Math.acosh(z)))**2)
+ const compare=(b,c,rp,span,depth,dots=[])=>plot({xt:ticks(span),yt:down(0,-depth),curves:[u=>1-butter(b,rp,u*span)/depth,u=>1-cheby(c,rp,u*span)/depth],dots,label:'巴特沃斯与切比雪夫 I 型低通响应比较'})
+ const families=['巴特沃斯','切比雪夫 I 型']
+ function response(a,q){
+    const db=(z,Q)=>-10*Math.log10((1-z*z)**2+(z/Q)**2)
+    const m=1-1/(2*q*q),k=Math.sqrt(m+Math.hypot(m,1))
+    return {fc:a*k,peak:m>0?db(Math.sqrt(m),q):0,
+      graph:plot({xt:[10,100,'1k','10k','100k','1M'],yt:down(20,-60),curves:[q,Math.SQRT1_2].map(Q=>u=>(db(10**(1+u*5)/a,Q)+60)/80),dots:[[(Math.log10(a*k)-1)/5,(60-10*Math.log10(2))/80,'teal']],label:'当前二阶低通与同一固有频率的巴特沃斯低通对比，绿点为半功率点'})}
+ }
+ return {
+  order:{
+   title:'滤波器的最低阶数',group:filter,question:'通带与阻带越靠近，需要多高的阶数？',
+   cfg:[ripple,['ratio','阻带边缘 fₛ / fₚ',1.2,4,0.05,2,v=>fmt(v)+' 倍'],['loss','阻带衰减下限',20,80,2,40,amp]],
+   chartTitle:'满足指标的两种低通',legends:families,x:xnorm,y:gain,
+   formula:'|H(jω)|² = 1 / (1 + ε² F<sub>N</sub>²)',
+   model:'两种原型在通带边缘的衰减相同。蓝线用幂函数，橙线用切比雪夫多项式。绿点是阻带要求，实际响应应在绿点下方或与之重合。',
+   preset:'把过渡带缩到通带的 20%',apply:s=>{s.ratio=1.2},
+   render:({rp,ratio,loss})=>{
+    const a=Math.sqrt(eps(loss)/eps(rp))
+    const b=Math.ceil(Math.log(a)/Math.log(ratio)-1e-12),c=Math.ceil(Math.acosh(a)/Math.acosh(ratio)-1e-12)
+    const span=Math.ceil((ratio+0.15)*2)/2,depth=loss+20
+    return {plot:compare(b,c,rp,span,depth,[[ratio/span,1-loss/depth,'teal']]),
+     readings:stat('巴特沃斯',b+' 阶')+stat('切比雪夫 I 型',c+' 阶')+stat('相差',(b-c)+' 阶'),
+     note:`在 ${fmt(ratio)} 倍通带边缘频率处，两种设计分别衰减 <b>${amp(butter(b,rp,ratio))}</b> 与 <b>${amp(cheby(c,rp,ratio))}</b>。允许通带出现等波纹，通常可以降低所需阶数。试着放宽阻带边缘，观察阶数变化。`}
+   }
+  },
+  ripple:{
+   title:'通带纹波与滚降',group:filter,question:'同样阶数下，纹波换来了多少阻带衰减？',
+   cfg:[['n','滤波器阶数 N',1,8,1,3,v=>v+' 阶'],ripple,['zoom','观察范围',0,1,1,0,v=>v?'通带细节':'完整响应']],
+   chartTitle:'同阶低通幅频对比',legends:families,x:xnorm,y:gain,
+   formula:'ε² = 10<sup>Aₚ / 10</sup> − 1',
+   model:'两条曲线按通带内的最大增益归一化，fₚ 是约定的通带边缘。偶数阶切比雪夫 I 型在直流处也有衰减。',
+   preset:'放大四阶滤波器的通带',apply:s=>Object.assign(s,{zoom:1,n:4,rp:1}),
+   render:({n,rp,zoom})=>{
+    const b=butter(n,rp,2),c=cheby(n,rp,2)
+    return {plot:compare(n,n,rp,zoom?1:3,zoom?rp*1.2:100),
+     readings:stat('蓝线 @ 2fₚ',amp(-b))+stat('橙线 @ 2fₚ',amp(-c))+stat('衰减差',amp(c-b)),
+     note:`${zoom?'现在只看通带。把阶数在 3 和 4 之间切换，留意直流处的增益。':'把观察范围滑到「通带细节」，看橙线在哪些频率回到 0 dB。'}${n===1?'一阶时两种响应完全重合。':`在 2fₚ 处，切比雪夫 I 型多衰减了 <b>${amp(c-b)}</b>。`}`}
+   }
+  },
+  biquad:{
+   title:'二阶低通与峰化',group:filter,question:'为什么固有频率不一定是 −3 dB 截止点？',cfg:[f0,q],
+   chartTitle:'品质因数与频率响应',legends:['当前 Q','巴特沃斯'],x:faxis,y:gain,
+   formula:'H(s) = ω₀² / (s² + ω₀s/Q + ω₀²)',
+   model:'直流增益设为 1，橙线固定 Q = 1/√2。绿点标出当前曲线相对直流增益下降 3.01 dB 的位置。',
+   preset:'观察高 Q 造成的峰化',apply:s=>{s.q=3},
+   render:({q,f})=>{
+    const {graph,fc,peak}=response(f*1000,q)
+    return {plot:graph,readings:stat('−3 dB 频率',hz(fc))+stat('f₀ 处增益',amp(20*Math.log10(q)))+stat('最大增益',amp(peak)),
+     note:`${q<=Math.SQRT1_2?'此时增益随频率单调下降。':`峰值出现在 <b>${hz(f*1000*Math.sqrt(1-0.5/q**2))}</b>，低于固有频率。`}在 f₀ 处，幅度比恰好为 Q。把 Q 调至约 0.71，两条曲线就会接近重合。`}
+   }
+  },
+  sallen:{
+   title:'Sallen–Key 元件选型',group:filter,question:'电阻相同，怎样选择两只电容做出平坦通带？',
+   cfg:[['r','两只相等的电阻',1,50,1,10,v=>v+' kΩ'],['cf','反馈电容 C₁',1,40,1,10,v=>v+' nF'],['cg','接地电容 C₂',1,20,1,10,v=>v+' nF']],
+   chartTitle:'单位增益 Sallen–Key 低通',legends:['元件设计','同 f₀ 巴特沃斯'],x:faxis,y:gain,
+   formula:'Q = ½ √(C₁ / C₂)',
+   model:'两只 R 串联到理想跟随器同相端。C₁ 从电阻中点接至输出，C₂ 从同相端接地。f₀ = 1 / (2πR√(C₁C₂))。绿点为半功率点。',
+   preset:'令 C₁ 等于两倍 C₂',apply:s=>{s.cf=2*s.cg},
+   render:({r,cf,cg})=>{
+    const q=0.5*Math.sqrt(cf/cg),a=1e6/(2*pi*r*Math.sqrt(cf*cg))
+    const {graph,fc}=response(a,q)
+    return {plot:graph,readings:stat('固有频率',hz(a))+stat('品质因数',fmt(q,3))+stat('−3 dB 频率',hz(fc)),
+     note:`${cf===2*cg?'<b>已得到二阶巴特沃斯响应。</b> 两条曲线完全重合。':'先调节电容比，让 Q 接近 0.707。'}再同时改变两个相等的电阻，观察频率位置移动，而曲线形状保持不变。`}
+   }
+  },
+  damping:{
+   title:'二阶阶跃与振铃',group:filter,question:'怎样从阶跃响应看出过阻尼和欠阻尼？',cfg:[q,f0],
+   chartTitle:'单位阶跃响应',legends:['输出','稳态值'],x:'时间 (µs)',y:'输出电压 (V)',
+   formula:'ζ = 1 / (2Q)　·　ω₀ = 2πf₀',
+   model:'二阶全极点低通，初始静止，输入在零时刻从 0 V 跳至 1 V。横轴固定 1 ms，方便比较不同固有频率。',
+   preset:'调至临界阻尼',apply:s=>{s.q=0.5},
+   render:({q,f})=>{
+    const z=1/(2*q),b=Math.sqrt(Math.abs(1-z*z)),over=z<1?100*Math.exp(-pi*z/b):0
+    function y(u){
+      const t=2*pi*f*u
+      if(z===1)return 1-(1+t)*Math.exp(-t)
+      if(z<1)return 1-Math.exp(-z*t)*(Math.cos(b*t)+z/b*Math.sin(b*t))
+      return 1-((z+b)*Math.exp((-z+b)*t)-(z-b)*Math.exp((-z-b)*t))/(2*b)
+    }
+    return {plot:plot({xt:ticks(1000),yt:down(2),curves:[u=>y(u)/2,()=>0.5],label:'单位阶跃下的二阶系统时域输出与 1 V 稳态值'}),
+     readings:stat('阻尼比 ζ',fmt(z,3))+stat('超调量',fmt(over)+'%')+stat('首峰时间',z<1?us(500/(f*b)):'无峰值'),
+     note:`当前为<b>${z>1?'过阻尼':z===1?'临界阻尼':'欠阻尼'}</b>。固定 Q，把固有频率翻倍，响应时间缩短一半，超调百分比保持不变。${z<1&&500/(f*b)>1000?'首峰在当前时间窗之外。':''}`}
+   }
+  },
+  highpass:{
+   title:'RC 高通与相位',group:filter,question:'把输出从电容改到电阻，高低频会怎样变化？',cfg:[...rc,['f','观察频率',1,6,0.01,3,v=>hz(10**v)]],
+   chartTitle:'同一串联 RC 的两种输出',legends:['高通 · 电阻','低通 · 电容'],x:faxis,y:gain,
+   formula:'H<sub>HP</sub>(s) = sRC / (1 + sRC)',
+   model:'输入为理想电压源，测量两个元件各自的端电压，假设没有负载。幅度平方之和为 1，相量之和等于输入。',
+   preset:'让两路输出幅度相同',apply:s=>{s.f=Math.log10(1e6/(2*pi*s.r*s.c))},
+   render:({r,c,f})=>{
+    const a=1e6/(2*pi*r*c),v=10**f,db=x=>-10*Math.log10(1+x*x)
+    const lo=u=>10**(1+5*u)/a
+    return {plot:plot({xt:[10,100,'1k','10k','100k','1M'],yt:down(0,-80),curves:[u=>1+db(1/lo(u))/80,u=>1+db(lo(u))/80],dots:[[(f-1)/5,1+db(a/v)/80,'teal']],label:'绿点标出所选频率的高通增益'}),
+     readings:stat('截止频率',hz(a))+stat('高通增益',amp(db(a/v)))+stat('高通相位',fmt(Math.atan(a/v)*180/pi)+'°'),
+     note:`在 ${hz(v)} 处，低通增益为 <b>${amp(db(v/a))}</b>。两端电压相差 90°。把观察频率调到交点，高通超前 45°，低通滞后 45°。`}
+   }
+  },
+  charging:{
+   title:'RC 充放电',group:'模拟与器件',question:'只给一个时间常数，电容能充到多少？',cfg:[...rc,['t','观察时间',0,5,0.01,1,v=>fmt(v)+' τ']],
+   chartTitle:'充电与放电的指数曲线',legends:['从 0 V 充电','从 1 V 放电'],x:'时间 (µs)',y:'电容电压 (V)',
+   formula:'τ = RC　·　V(t) = 1 − e<sup>−t/τ</sup>',
+   model:'蓝线使用 1 V 理想阶跃，橙线对应初始 1 V 的电容经同一电阻放电。图中始终显示五个时间常数。',
+   preset:'充到终值的 99%',apply:s=>{s.t=Math.log(100)},
+   render:({r,c,t})=>{
+    const tau=r*c,a=Math.exp(-t)
+    return {plot:plot({xt:ticks(5*tau,5),yt:down(1),curves:[u=>1-Math.exp(-5*u),u=>Math.exp(-5*u)],dots:[[t/5,1-a,'teal']],label:'充放电曲线，绿点是当前充电电压'}),
+     readings:stat('时间常数',us(tau))+stat('经过时间',us(t*tau))+stat('充电电压',fmt(1-a,4)+' V'),
+     note:`电容已充至终值的 <b>${fmt(100*(1-a))}%</b>。让 R 加倍，归一化曲线不变，横轴每一格的实际时间会翻倍。`}
+   }
+  }
+ }
+}
+
+;
+'use strict'
+// Standalone teaching models. Slider units are given next to their controls.
+window.makeElectronics = ({hz,fmt,stat,plot}) => {
+  const tau = 2*Math.PI
+  const unit = u => v => fmt(v)+' '+u
+  const volts = unit('V'), ohms = unit('Ω')
+  const analog = '模拟与器件', digital = '数字与射频'
+  const pct = n => fmt(100*n,2)+'%'
+
+  // An ideal symmetric slew limiter tracks its target whenever the slope allows.
+  // For a periodic sine, y(0) = -y(T/2). Solve for y(0) to avoid startup artifacts.
+  function slewTrace(amplitude,khz,sr) {
+    const n = 1024, step = sr*1000/(khz*n)
+    const target = Array.from({length:n+1},(_,i)=>amplitude*Math.sin(tau*i/n))
+    const move = (y,i) => Math.min(y+step,Math.max(y-step,target[i]))
+    let lo = -amplitude, hi = 0
+    for(let k=0;k<32;k++){
+      const start = (lo+hi)/2
+      let y = start
+      for(let i=1;i<=n/2;i++) y = move(y,i)
+      if(start+y > 0) hi = start
+      else lo = start
+    }
+    const signal = [(lo+hi)/2]
+    for(let i=1;i<=n;i++) signal.push(move(signal[i-1],i))
+    return u => {
+      const t = (2*u%1)*n, i = Math.floor(t)
+      return signal[i]+(signal[i+1]-signal[i])*(t-i)
+    }
+  }
+
+  return {
+    gbw:{
+      title:'运放增益带宽积', group:analog,
+      question:'闭环增益提高十倍，还能放大同样快的信号吗？',
+      cfg:[
+        ['gbw','增益带宽积',1,50,1,10,unit('MHz')],
+        ['gain','同相闭环增益 G',1,100,1,10,v=>v+' 倍'],
+        ['f','信号频率',3,8,0.01,5,v=>hz(10**v)]
+      ],
+      chartTitle:'闭环幅频响应',legends:['同相放大器','单位增益缓冲器'],
+      x:'频率 (Hz) · 对数刻度',y:'增益 (dB)',
+      formula:'f<sub>−3 dB</sub> ≈ GBW / G',
+      model:'同相电压反馈运放，信号增益等于噪声增益。采用单主极点近似，假设直流开环增益远大于 G，忽略压摆率和其他极点。绿点标出信号频率。',
+      preset:'用 100 倍增益放大 100 kHz 信号',
+      apply:s=>{s.gbw=10;s.gain=100;s.f=5},
+      render:({gbw,gain,f})=>{
+        const ft = gbw*1e6, bw = ft/gain, freq = 10**f
+        const amp = (g,v) => g/Math.hypot(1,v*g/ft)
+        const norm = a => (20*Math.log10(a)+40)/80
+        const line = g => u => norm(amp(g,10**(3+5*u)))
+        const actual = amp(gain,freq)
+        return {
+          plot:plot({xt:['1k','10k','100k','1M','10M','100M'],yt:['40','20','0','−20','−40'],
+            curves:[line(gain),line(1)],dots:[[(f-3)/5,norm(actual),'teal']],
+            label:'同相放大器和缓冲器的增益曲线，闭环带宽 '+hz(bw)}),
+          readings:stat('闭环带宽',hz(bw))+stat('实际增益',fmt(actual,3)+' 倍')+stat('相对低频',pct(actual/gain)),
+          note:'输入为 '+hz(freq)+' 时，增益比低频下降了 <b>'+fmt(-20*Math.log10(actual/gain))+' dB</b>。'+
+            (Math.abs(freq/bw-1)<0.001?'恰好到达带宽边界，幅度只剩低频的 1/√2。':'保持 GBW 不变，试着把 G 调大，观察曲线左上方的拐点往哪里移动。')
+        }
+      }
+    },
+    slew:{
+      title:'压摆率与大信号失真',group:analog,
+      question:'正弦波为什么会变成近似三角波？',
+      cfg:[
+        ['amp','目标峰值',0.2,2,0.1,1.5,volts],
+        ['khz','信号频率',50,1000,10,500,unit('kHz')],
+        ['sr','压摆率 SR',0.5,15,0.5,3,unit('V/μs')]
+      ],
+      chartTitle:'正弦跟随波形',legends:['目标输出','限速后输出'],
+      x:'时间 / 周期 T',y:'输出电压 (V)',
+      formula:'SR<sub>所需</sub> = 2πfV<sub>p</sub>',
+      model:'稳态跟随器仅限制正负斜率，忽略小信号带宽、输出摆幅和负载限制。横轴始终显示两个周期，改变频率会改变每格代表的时间。',
+      preset:'观察 500 kHz 大信号限速',
+      apply:s=>{s.amp=1.5;s.khz=500;s.sr=1},
+      render:({amp,khz,sr})=>{
+        const required = tau*khz*amp/1000, limit = sr*1e6/(tau*amp)
+        const y = slewTrace(amp,khz,sr)
+        return {
+          plot:plot({xt:['0','0.5','1','1.5','2'],yt:['2','1','0','−1','−2'],
+            curves:[u=>0.5+amp*Math.sin(2*tau*u)/4,u=>0.5+y(u)/4],dots:[],
+            label:'目标与限速后的正弦波，'+(required>sr?'斜率受限':'波形重合')}),
+          readings:stat('所需压摆率',fmt(required)+' V/μs')+stat('当前压摆率',sr+' V/μs')+stat('满功率带宽',hz(limit)),
+          note:'正弦波在<b>过零处</b>最陡，每个周期长 '+fmt(1000/khz)+' μs。'+
+            (required>sr?'输出最多只能跟上所需峰值斜率的 '+pct(sr/required)+'。减小峰值或降低频率，让两条线重新重合。':'当前斜率足够，两条波形重合。若峰值加倍，跟上同一频率所需的压摆率也会加倍。')
+        }
+      }
+    },
+    mos:{
+      title:'NMOS 输出特性',group:analog,
+      question:'漏源电压继续增大，漏电流为什么几乎不变？',
+      cfg:[
+        ['vg','栅源电压 VGS',0,1.8,0.05,1.4,volts],
+        ['vd','漏源电压 VDS',0,2,0.05,0.5,volts],
+        ['vt','阈值电压 VTH',0.3,0.7,0.05,0.5,volts]
+      ],
+      chartTitle:'漏电流与漏源电压',legends:['当前栅压','VGS = 1 V'],
+      x:'漏源电压 (V)',y:'漏电流 (mA)',
+      formula:'V<sub>OV</sub> = V<sub>GS</sub> − V<sub>TH</sub>',
+      model:'长沟道 NMOS 平方律，β = 1 mA/V²。源极与衬底相连，忽略亚阈值电流和沟道长度调制。绿点为工作点。导通后，饱和区电流为 β(VGS − VTH)² / 2。',
+      preset:'把工作点移至饱和边界',
+      apply:s=>{if(s.vg<=s.vt)s.vg=1.4;s.vd=+(s.vg-s.vt).toFixed(2)},
+      render:({vg,vd,vt})=>{
+        const ov = +(vg-vt).toFixed(2)
+        const current = (vgs,vds) => {
+          const over = Math.max(0,vgs-vt), v = Math.min(vds,over)
+          return (over-v/2)*v
+        }
+        const id = current(vg,vd)
+        const region = ov<=0?'截止区':vd<ov?'线性区':vd===ov?'饱和边界':'饱和区'
+        return {
+          plot:plot({xt:['0','0.5','1','1.5','2'],yt:['1.2','0.9','0.6','0.3','0'],
+            curves:[u=>current(vg,2*u)/1.2,u=>current(1,2*u)/1.2],dots:[[vd/2,id/1.2,'teal']],
+            label:'NMOS 输出特性，工作区为'+region+'，电流 '+fmt(id*1000,3)+' μA'}),
+          readings:stat('工作区',region)+stat('过驱动电压',volts(ov))+stat('漏电流',fmt(id*1000,3)+' μA'),
+          note:ov<=0?'栅源电压未超过阈值，模型中的漏电流为零。将栅压升到 <b>'+volts(vt)+'</b> 以上，观察导电沟道形成。':
+            '饱和边界在 VDS = <b>'+volts(ov)+'</b>。'+(vd<ov?'当前仍在线性区，增加 VDS 会提高漏电流。':'继续增大 VDS，理想曲线已变平。提高栅压后，观察边界和平台电流一起改变。')
+        }
+      }
+    },
+    power:{
+      title:'CMOS 动态功耗',group:digital,
+      question:'电压减半和时钟减半，哪一种更省电？',
+      cfg:[
+        ['v','供电电压 VDD',0.4,1.4,0.05,1.2,volts],
+        ['f','时钟频率',50,500,10,400,unit('MHz')],
+        ['alpha','每周期上升次数 α',0.05,1,0.05,0.5,v=>fmt(v)]
+      ],
+      chartTitle:'开关功耗与电压',legends:['当前时钟','半频时钟'],
+      x:'供电电压 (V)',y:'开关功耗 (μW)',
+      formula:'P = α C<sub>L</sub> V<sub>DD</sub>² f',
+      model:'负载电容 1 pF，每次翻转都完成全摆幅充放电。α 为每周期平均 0→1 次数。绿点为当前工作点。不计漏电和短路功耗，也不判断降压后的时序能否满足。',
+      preset:'切换到 0.6 V 供电',
+      apply:s=>{s.v=0.6},
+      render:({v,f,alpha})=>{
+        const watts = voltage => alpha*f*voltage*voltage // pF × MHz × V² gives μW
+        const p = watts(v)
+        return {
+          plot:plot({xt:['0','0.35','0.7','1.05','1.4'],yt:['1000','750','500','250','0'],
+            curves:[u=>watts(1.4*u)/1000,u=>watts(1.4*u)/2000],dots:[[v/1.4,p/1000,'teal']],
+            label:'动态功耗按供电电压的平方增加，当前 '+fmt(p,3)+' μW'}),
+          readings:stat('开关功耗',fmt(p,3)+' μW')+stat('半频功耗',fmt(p/2,3)+' μW')+stat('每周期能耗',fmt(p/f*1000,3)+' fJ'),
+          note:'同一频率下，当前功耗是 1.2 V 时的 <b>'+pct((v/1.2)**2)+'</b>。频率减半只会让单位时间内的翻转次数减半，而电压减半能让每次充电从电源取得的能量降到四分之一。'
+        }
+      }
+    },
+    match:{
+      title:'阻抗匹配与驻波',group:digital,
+      question:'负载的电阻正好是 50 Ω，就一定没有反射吗？',
+      cfg:[
+        ['r','负载电阻 R',0,200,1,50,ohms],
+        ['x','负载电抗 X',-100,100,1,50,ohms],
+        ['z','特性阻抗 Z₀',25,100,5,50,ohms]
+      ],
+      chartTitle:'传输线上的电压包络',legends:['总电压幅值','入射波幅值'],
+      x:'距负载的距离 / 波长 λ',y:'归一化电压幅值',
+      formula:'Γ = (Z<sub>L</sub> − Z₀) / (Z<sub>L</sub> + Z₀)',
+      model:'无损传输线，Z₀ 为实数，负载 ZL = R + jX。以入射电压幅度为 1，从负载向信号源观察。X 为正时呈感性，为负时呈容性。',
+      preset:'消除反射，匹配当前 Z₀',
+      apply:s=>{s.r=s.z;s.x=0},
+      render:({r,x,z})=>{
+        const den = (r+z)**2+x*x
+        const re = (r*r+x*x-z*z)/den, im = 2*x*z/den
+        const g = r===0?1:Math.hypot(re,im)
+        const wave = u => Math.hypot(Math.cos(2*tau*u)+re,Math.sin(2*tau*u)+im)
+        return {
+          plot:plot({xt:['0','0.25','0.5','0.75','1'],yt:['2','1.5','1','0.5','0'],
+            curves:[u=>wave(u)/2,()=>0.5],dots:[],
+            label:'沿一波长的电压包络，反射功率占入射功率的 '+pct(g*g)}),
+          readings:stat('反射系数 |Γ|',fmt(g,3))+stat('反射功率占比',pct(g*g))+stat('驻波比',g===1?'∞':fmt((1+g)/(1-g))),
+          note:g===0?'<b>负载匹配</b>，入射功率全部进入负载，电压包络沿线保持不变。只改变电抗，观察反射如何出现。':
+            (g===1?'<b>全反射</b>，纯电抗负载或短路不消耗平均功率。':'电压最大值为入射幅值的 <b>'+fmt(1+g,3)+' 倍</b>，最小值为 '+fmt(1-g,3)+' 倍。')+
+            '要消除反射，电阻应为 '+ohms(z)+'，同时电抗应为零。'
+        }
+      }
+    },
+    rlc:{
+      title:'串联 RLC 谐振',group:digital,
+      question:'同一个谐振频率，怎样只让更窄的频带通过？',
+      cfg:[
+        ['r','串联电阻 R',20,200,5,60,ohms],
+        ['l','电感 L',50,200,5,100,unit('μH')],
+        ['c','电容 C',2,10,0.5,5,unit('nF')]
+      ],
+      chartTitle:'电阻两端的带通响应',legends:['当前电路','R = 100 Ω'],
+      x:'频率 (kHz)',y:'幅度比 |VR / Vin|',
+      formula:'f₀ = 1 / (2π√LC)　Q = 2πf₀L / R',
+      model:'理想电压源驱动串联 RLC，取电阻两端的电压。忽略电感和电容的寄生损耗。两个绿点为半功率点，电压幅值等于峰值的 1/√2。',
+      preset:'将电阻降至 20 Ω',
+      apply:s=>{s.r=20},
+      render:({r,l,c})=>{
+        const L = l*1e-6, C = c*1e-9, f0 = 1/(tau*Math.sqrt(L*C))
+        const bw = r/(tau*L), mid = Math.hypot(f0,bw/2)
+        const low = mid-bw/2, high = mid+bw/2
+        const line = R => u => {
+          const w = tau*1e6*u
+          return w===0?0:R/Math.hypot(R,w*L-1/(w*C))
+        }
+        return {
+          plot:plot({xt:['0','200','400','600','800','1000'],yt:['1','0.75','0.5','0.25','0'],
+            curves:[line(r),line(100)],dots:[low,high].map(f=>[f/1e6,Math.SQRT1_2,'teal']),
+            label:'串联谐振带通响应，谐振频率 '+hz(f0)+'，半功率带宽 '+hz(bw)}),
+          readings:stat('谐振频率',hz(f0))+stat('品质因数 Q',fmt(f0/bw))+stat('半功率带宽',hz(bw)),
+          note:'半功率点在 <b>'+hz(low)+'</b> 与 <b>'+hz(high)+'</b>。固定 L 和 C，只减小 R，谐振频率不变，带宽 R / (2πL) 按比例缩小，Q 随之增大。'
+        }
+      }
+    }
+  }
+}
+
+;
+'use strict'
+// Independent sampling demonstrations. The range controls display engineering units.
+window.makeSampling = ({hz,fmt,stat,plot}) => {
+  const group = '采样与转换'
+  const unit = u => v => fmt(v)+' '+u
+  const bits = unit('bit'), ns = unit('ns'), pf = unit('pF')
+  const cap = ff => ff<1000 ? fmt(ff,1)+' fF' : fmt(ff/1000,3)+' pF'
+  const db = v => 20*Math.log10(v)
+  const kB = 1.380649e-23
+
+  // Compute one-sided DFT amplitudes directly. Normalize by window sum so a
+  // coherent tone measures 0 dBFS with either window. DC and Nyquist are unpaired.
+  function spectrum(n,cycles,hann) {
+    const step = 2*Math.PI/n
+    const samples = Array.from({length:n},(_,i)=>
+      Math.sin(step*cycles*i)*(hann ? (1-Math.cos(step*i))/2 : 1))
+    const weight = hann?n/2:n
+    return Array.from({length:n/2+1},(_,k)=>{
+      let a=0,b=0
+      for(let j=0;j<n;j++){
+        a += samples[j]*Math.cos(step*k*j)
+        b -= samples[j]*Math.sin(step*k*j)
+      }
+      const amplitude = Math.hypot(a,b)*(k===0||k===n/2?1:2)/weight
+      return db(Math.max(1e-5,amplitude))
+    })
+  }
+  // Between bin centers we draw a straight line as a visual guide only.
+  function joinBins(values) {
+    return u=>{
+      const x=u*(values.length-1), i=Math.min(Math.floor(x),values.length-2)
+      return (100+values[i]+(x-i)*(values[i+1]-values[i]))/120
+    }
+  }
+  return {
+    track:{
+      title:'采样保持与建立时间',group,
+      question:'跟踪多久才能把残余误差压到半个 LSB 以内？',
+      cfg:[
+        ['time','跟踪时间',0.1,24,0.1,10,ns],
+        ['r','总导通电阻',600,1100,10,800,unit('Ω')],
+        ['n','目标分辨率',6,14,1,12,bits]
+      ],
+      chartTitle:'跟踪与保持阶段的残差',legends:['剩余误差','半个 LSB'],
+      x:'时间 (ns)',y:'相对满量程的误差 (dB)',
+      formula:'t<sub>min</sub> = (N + 1) ln(2) · RC',
+      model:'满量程阶跃经总电阻向 2 pF 电容充电。跟踪时剩余误差为满量程的 exp(−t/RC)，绿点处断开开关。保持期间忽略漏电、热噪声和开关注入。',
+      preset:'刚好满足半个 LSB 的要求',
+      apply:s=>{s.time=Math.ceil((s.n+1)*Math.LN2*s.r*0.002*10)/10},
+      render:({time,r,n})=>{
+        const tau = r*0.002, needed = (n+1)*Math.LN2*tau
+        const lsb = 2**n*Math.exp(-time/tau)
+        const residual = u=>1-db(Math.E)*Math.min(u*24,time)/tau/180
+        const target = 1-(n+1)*db(2)/180
+        return {
+          plot:plot({xt:['0','6','12','18','24'],yt:['0','−45','−90','−135','−180'],
+            curves:[residual,()=>target],dots:[[time/24,residual(time/24),'teal']],
+            label:'开关断开后误差保持不变，目标跟踪时间至少为 '+ns(needed)}),
+          readings:stat('时间常数 RC',ns(tau))+stat('最短跟踪时间',fmt(needed,3)+' ns')+
+            stat('保持误差',(lsb<0.001?'&lt;0.001':fmt(lsb,3))+' LSB'),
+          note:(time>=needed?'<b>已达到目标。</b>开关断开时，误差已进入半个 LSB 以内。':
+            '<b>跟踪时间不足。</b>保持阶段再长也无法补回误差，至少再跟踪 '+ns(Math.ceil((needed-time)*100)/100)+'。')+
+            '分辨率每增加 1 位，允许误差减半，需多跟踪 '+fmt(tau*Math.LN2,3)+' ns。'
+        }
+      }
+    },
+    sc:{
+      title:'开关电容与等效 RC',group,
+      question:'何时能用一只电阻近似每周期搬运的电荷？',
+      cfg:[
+        ['cs','采样电容 Cs',0.5,10,0.5,2,pf],
+        ['fs','开关频率',2,10,0.5,5,unit('MHz')]
+      ],
+      chartTitle:'1 V 阶跃的充电过程',legends:['开关电容','连续 RC 近似'],
+      x:'时间 (μs)',y:'保持电容电压 (V)',
+      formula:'R<sub>eq</sub> ≈ 1 / (C<sub>s</sub> f<sub>s</sub>)',
+      model:'每周期先把 Cs 充至 1 V，周期末再与初始为 0 V 的 10 pF 保持电容共享电荷。两相均充分建立。连续模型用等效电阻驱动同一保持电容，忽略寄生。',
+      preset:'令两只电容相等',
+      apply:s=>{s.cs=10},
+      render:({cs,fs})=>{
+        const ratio=cs/10, share=ratio/(1+ratio)
+        const sc = u=>1-(1+ratio)**(-Math.floor(u*2*fs+1e-10))
+        const rc = u=>1-Math.exp(-ratio*fs*2*u)
+        return {
+          plot:plot({xt:['0','0.5','1','1.5','2'],yt:['1','0.75','0.5','0.25','0'],
+            curves:[sc,rc],dots:[],label:'每次共享电荷后补足剩余电压差的 '+fmt(100*share)+'%'}),
+          readings:stat('等效电阻',fmt(1000/(cs*fs))+' kΩ')+stat('每次补足比例',fmt(share*100)+'%')+stat('首周期输出',fmt(share,3)+' V'),
+          note:'第一周期结束时，离散电路为 <b>'+fmt(share,3)+' V</b>，连续近似为 '+fmt(1-Math.exp(-ratio),3)+' V。'+
+            '把采样电容调小，同时提高开关频率以保持等效电阻不变，观察台阶如何逐渐贴近连续曲线。'
+        }
+      }
+    },
+    fft:{
+      title:'相干采样与频谱泄漏',group,
+      question:'只有一个正弦信号，频谱上为何出现一片峰？',
+      cfg:[
+        ['fin','输入频率',4,28,0.05,10.35,unit('kHz')],
+        ['p','记录长度 N',5,7,1,6,p=>2**p+' 点']
+      ],
+      chartTitle:'单边幅度谱',legends:['矩形窗','周期 Hann 窗'],
+      x:'频率 (kHz)',y:'频点幅度 (dBFS)',
+      formula:'周期数 M = N f<sub>in</sub> / f<sub>s</sub>',
+      model:'用 64 kS/s 采样满量程正弦。按窗函数的相干增益校正幅度，频点间连线只辅助读图，显示下限为 −100 dBFS。远端指距最近主频点至少两个频格。',
+      preset:'将信号对齐到最近频点',
+      apply:s=>{const step=64/(2**s.p);s.fin=Math.round(s.fin/step)*step},
+      render:({fin,p})=>{
+        const n=2**p, spacing=64/n, cycles=fin/spacing, center=Math.round(cycles)
+        const rect=spectrum(n,cycles,false), hann=spectrum(n,cycles,true)
+        const far=a=>Math.max(...a.filter((_,k)=>Math.abs(k-center)>=2))
+        const level=a=>far(a)<-99.999?'≤ −100 dBFS':fmt(far(a),1)+' dBFS'
+        const coherent = Math.abs(cycles-center)<1e-9
+        return {
+          plot:plot({xt:['0','8','16','24','32'],yt:['20','0','−20','−40','−60','−80','−100'],
+            curves:[joinBins(rect),joinBins(hann)],dots:[],
+            label:'矩形窗和周期 Hann 窗的单边谱，记录包含 '+fmt(cycles,3)+' 个周期'}),
+          readings:stat('频点间隔',hz(1000*spacing))+stat('记录周期数',fmt(cycles,3))+stat('矩形窗远端峰',level(rect)),
+          note:coherent?'<b>相干采样。</b>记录正好容纳整数个周期。矩形窗的能量集中在一个正频率格，Hann 窗则会把主瓣扩展到相邻格。':
+            '记录中有 <b>'+fmt(cycles,3)+' 个周期</b>，重复这段记录时相位无法衔接。Hann 窗的远端峰为 '+level(hann)+'，代价是主瓣变宽。试试把频率对齐到 '+hz(center*spacing*1000)+'。'
+        }
+      }
+    },
+    enob:{
+      title:'噪声与有效位数',group,
+      question:'标称 16 位的 ADC，为什么只剩下十几位有效？',
+      cfg:[
+        ['n','标称分辨率',6,18,1,14,bits],
+        ['noise','额外噪声 RMS',0,500,5,100,unit('μV')],
+        ['thd','总谐波失真 THD',-120,-40,1,-85,unit('dB')]
+      ],
+      chartTitle:'有效位数随标称位数的变化',legends:['含噪声和失真','理想量化'],
+      x:'标称分辨率 (bit)',y:'有效位数 ENOB (bit)',
+      formula:'ENOB ≈ (SNDR − 1.76) / 6.02',
+      model:'2 V 峰峰值满量程正弦，量化误差 RMS 为 Δ/√12。量化噪声、带内额外噪声与谐波失真按功率相加。绿点标出当前标称位数，曲线给出连续趋势。',
+      preset:'观察 16 位 ADC 的噪声瓶颈',
+      apply:s=>{s.n=16;s.noise=500;s.thd=-100},
+      render:({n,noise,thd})=>{
+        const rms=Math.SQRT1_2, sigma=noise*1e-6, hd=rms*10**(thd/20)
+        const quant=b=>2/(2**b*Math.sqrt(12))
+        const sndr=b=>db(rms/Math.hypot(quant(b),sigma,hd))
+        const enob=b=>(sndr(b)-db(Math.sqrt(1.5)))/db(2)
+        const main = quant(n)>=Math.max(sigma,hd)?'量化噪声':sigma>=hd?'额外噪声':'谐波失真'
+        const extra = enob(n+1)-enob(n)
+        return {
+          plot:plot({xt:['6','9','12','15','18'],yt:['18','15','12','9','6','3'],
+            curves:[u=>(enob(6+12*u)-3)/15,u=>(3+12*u)/15],dots:[[(n-6)/12,(enob(n)-3)/15,'teal']],
+            label:'量化噪声与外部误差共同决定有效位数，本设置为 '+bits(enob(n))}),
+          readings:stat('信噪失真比',fmt(sndr(n))+' dB')+stat('有效位数',bits(enob(n)))+stat('损失位数',bits(n-enob(n))),
+          note:'当前最大的误差来源是<b>'+main+'</b>。量化噪声约 '+fmt(quant(n)*1e6,1)+' μV RMS，谐波合计 '+fmt(hd*1e6,1)+' μV RMS。'+
+            '标称位数增加 1 位时，有效位数'+(extra<0.001?'增加不到 0.001 位。':'约增加 '+fmt(extra,3)+' 位。')
+        }
+      }
+    },
+    ktc:{
+      title:'采样电容与热噪声',group,
+      question:'要让采样噪声减半，电容需要增加到几倍？',
+      cfg:[
+        ['logc','采样电容',1,5,0.01,3,v=>cap(10**v)],
+        ['temp','绝对温度',250,350,1,300,unit('K')],
+        ['n','目标分辨率',10,16,1,12,bits]
+      ],
+      chartTitle:'热噪声与电容大小',legends:['热噪声 RMS','半个 LSB'],
+      x:'电容 (F) · 对数刻度',y:'噪声电压 (μV RMS) · 对数刻度',
+      formula:'σ<sub>V</sub> = √(k<sub>B</sub>T / C)',
+      model:'单端采样电容经电阻充分建立，满量程跨度为 1 V。只计开关热噪声。绿点为当前电容。半个 LSB 用作均方根预算，即使满足也可能有个别样本超出。',
+      preset:'把噪声调到半个 LSB 以内',
+      apply:s=>{s.logc=Math.ceil(Math.log10(kB*s.temp*1e15*4**(s.n+1))*100)/100},
+      render:({logc,temp,n})=>{
+        const lsb=1e6/2**n
+        const noise=exponent=>1e6*Math.sqrt(kB*temp*1e15/10**exponent)
+        const sigma=noise(logc), required=kB*temp*1e15*4**(n+1)
+        const line=u=>Math.log10(noise(1+4*u))/3
+        return {
+          plot:plot({xt:['10f','100f','1p','10p','100p'],yt:['1000','100','10','1'],
+            curves:[line,()=>Math.log10(lsb/2)/3],dots:[[(logc-1)/4,Math.log10(sigma)/3,'teal']],
+            label:'温度为 '+temp+' K 时噪声随电容平方根的倒数降低，当前 '+fmt(sigma)+' μV RMS'}),
+          readings:stat('热噪声 RMS',fmt(sigma)+' μV')+stat('占量化步长',fmt(sigma/lsb,3)+' LSB')+stat('所需最小电容',cap(required)),
+          note:'半个 LSB 是 '+fmt(lsb/2)+' μV，当前 RMS 噪声<b>'+(sigma<=lsb/2?'满足':'超出')+'预算</b>。固定温度后，电容增至四倍才能把噪声电压减半。代价是相同导通电阻下，建立时间也增至四倍。'
+        }
+      }
+    }
+  }
+}
+
+;
+'use strict'
+// The three digital lanes are offset vertically. Each transition occurs at the
+// indicated sample, including when a propagation delay moves it to the next period.
+window.makeDigital=({hz,fmt,stat,plot})=>{
+  const logicGroup='数字逻辑',eda='时序与互连'
+  const unit=u=>v=>fmt(v)+' '+u
+  const ns=unit('ns'), ps=unit('ps'), pct=v=>fmt(v*100)+'%'
+  const time=['0','4','8','12','16']
+  const mod=(a,n)=>((a%n)+n)%n
+  const lane=(i,b)=>(5-2*i+Number(b))/7
+  function timingPlot(xt,names,functions,label,dots=[]){
+    const yt=['',...names.flatMap(v=>[v+' 1',v+' 0']),'']
+    return plot({xt,yt,curves:functions.map((fn,i)=>u=>lane(i,fn(u))),dots,label})
+  }
+  const logicY='逻辑电平 · 各行独立'
+  const gates=['与门 AND','或门 OR','异或 XOR','与非 NAND']
+  const operations=[(a,b)=>a&&b,(a,b)=>a||b,(a,b)=>a!==b,(a,b)=>!(a&&b)]
+  const rises=[1,5,9,13]
+  const clock=t=>mod(t-1,4)<2
+  const binary=n=>n.toString(2).padStart(4,'0')
+  const bestStages=(f,p)=>{
+    let best=1
+    for(let n=2;n<=9;n++)if(n*(p+f**(1/n))<best*(p+f**(1/best)))best=n
+    return best
+  }
+  return {
+    logic:{
+      title:'两输入逻辑门',group:logicGroup,question:'同一对方波，怎样让异或门只输出窄脉冲？',
+      cfg:[
+        ['gate','逻辑运算',0,3,1,2,v=>gates[v]],
+        ['shift','B 相对 A 的延时',0,4,0.25,1,ns],
+        ['delay','门传播延时',0,2,0.25,0.5,ns]
+      ],
+      chartTitle:'输入与门输出',legends:['输入 A','输入 B','输出 Y'],x:'时间 (ns)',y:logicY,
+      formula:'Y(t) = F[A(t − d), B(t − d)]',
+      model:'两路输入的周期均为 8 ns，高电平持续 4 ns。B 是 A 的延时副本。门延时 d 为纯传输延时，上升沿和下降沿延时相同，忽略短脉冲抑制。',
+      preset:'用异或门产生 0.5 ns 脉冲',
+      apply:s=>{s.gate=2;s.shift=0.5;s.delay=0.25},
+      render:({gate,shift,delay})=>{
+        const a=t=>mod(t-1,8)<4,b=t=>a(t-shift)
+        const y=t=>operations[gate](a(t-delay),b(t-delay))
+        const overlap=4-shift, high=[overlap,4+shift,2*shift,4+shift][gate]
+        return {
+          plot:timingPlot(time,['A','B','Y'],[u=>a(16*u),u=>b(16*u),u=>y(16*u)],gates[gate]+'的输出高电平占比为 '+pct(high/8)),
+          readings:stat('每周期重叠',ns(overlap))+stat('输出高电平',ns(high)+'/周期')+stat('输出占空比',pct(high/8)),
+          note:'每个输入周期内，A 和 B 同时为高的时间为 <b>'+ns(overlap)+'</b>。'+
+            (gate===2?(shift===0?'两路完全相同，异或输出恒为低。':shift===4?'两路刚好互补，异或输出恒为高。':'异或门只在两路不同的时候输出高电平，因此每个输入周期出现两个宽度为 '+ns(shift)+' 的脉冲。'):
+              '调节传播延时，只会平移输出波形。再改变 B 的延时，观察输出占空比。')
+        }
+      }
+    },
+    dff:{
+      title:'上升沿 D 触发器',group:logicGroup,question:'输入明明有脉冲，为什么输出一直是低电平？',
+      cfg:[
+        ['start','D 脉冲起点',0.25,8.75,0.5,3.75,ns],
+        ['width','高电平宽度',0.5,6,0.5,3,ns],
+        ['cq','时钟到 Q 延时',0,0.75,0.125,0.5,v=>fmt(v,3)+' ns']
+      ],
+      chartTitle:'采样与保持',legends:['时钟','数据 D','输出 Q'],x:'时间 (ns)',y:logicY,
+      formula:'Q(t<sub>↑</sub> + t<sub>CQ</sub>) = D(t<sub>↑</sub>)',
+      model:'初始 Q 为 0，时钟在 1、5、9、13 ns 上升。橙点为上升沿采到的数据，Q 经过时钟到输出延时才更新。本模型避开同时跳变，不模拟亚稳态。',
+      preset:'让整个脉冲落在两个上升沿之间',
+      apply:s=>{s.start=1.75;s.width=2;s.cq=0.5},
+      render:({start,width,cq})=>{
+        const d=t=>t>=start&&t<start+width
+        const values=rises.map(t=>Number(d(t)))
+        const q=t=>values[Math.floor((t-1-cq)/4)]||0
+        const dots=rises.map((t,i)=>[t/16,lane(1,values[i])])
+        const first=rises[values.indexOf(1)]
+        return {
+          plot:timingPlot(time,['C','D','Q'],[u=>clock(16*u),u=>d(16*u),u=>q(16*u)],'时钟四个上升沿依次采到 '+values.join('、'),dots),
+          readings:stat('采样结果',values.join(' '))+stat('采到高电平',values.filter(Boolean).length+' 次')+
+            stat('Q 首次上升',first?fmt(first+cq,3)+' ns':'未上升'),
+          note:first?'上升沿在 <b>'+ns(first)+'</b> 采到 1，Q 在 '+fmt(first+cq,3)+' ns 变为高电平。之后即使 D 提前回落，Q 也要等待下一个有效边沿更新。':
+            '<b>脉冲被漏采了。</b> D 在 '+ns(start)+' 到 '+ns(start+width)+' 为高，但没有覆盖任何上升沿。平移脉冲，直到一个橙点落在高电平上。'
+        }
+      }
+    },
+    counter:{
+      title:'二进制计数与分频',group:logicGroup,question:'计数器每高一位，输出频率为什么就减半？',
+      cfg:[
+        ['speed','输入时钟',0,3,1,2,v=>hz((2**v)*1e6)],
+        ['n','观察位 k',1,3,1,2,v=>'Q'+v],
+        ['initial','初始计数',0,15,1,0,binary]
+      ],
+      chartTitle:'同步计数器时序',legends:['时钟','最低位 Q0','观察位 Qk'],x:'时间 (μs)',y:logicY,
+      formula:'f<sub>Qk</sub> = f<sub>CLK</sub> / 2<sup>k+1</sup>',
+      model:'4 位同步加法计数器，每个上升沿计数加一，1111 后回到 0000。第一个上升沿在四分之一周期，忽略时钟到输出的延时。初值影响相位，不改变分频比。',
+      preset:'从 1110 开始，观察进位回绕',
+      apply:s=>{s.initial=14;s.n=3;s.speed=2},
+      render:({speed,n,initial})=>{
+        const f=2**speed, cycles=4*f, divider=2**(n+1)
+        const clockAt=u=>mod(cycles*u-0.25,1)<0.5
+        const count=u=>(initial+Math.floor(cycles*u+0.75))%16
+        const bit=k=>u=>(count(u)>>k)&1
+        return {
+          plot:timingPlot(['0','1','2','3','4'],['C','Q0','Q'+n],[clockAt,bit(0),bit(n)],'最低位将时钟二分频，Q'+n+' 将时钟 '+divider+' 分频'),
+          readings:stat('最低位频率',hz(f*1e6/2))+stat('Q'+n+' 频率',hz(f*1e6/divider))+stat('末尾计数',binary(count(1))),
+          note:'Q'+n+' 每经过 <b>'+2**n+' 个上升沿</b>翻转一次，两个翻转才构成完整周期。图中共计数 '+cycles+' 次，寄存器从 '+binary(initial)+' 变成 '+binary(count(1))+'。'
+        }
+      }
+    },
+    pwm:{
+      title:'PWM 与平均电压',group:logicGroup,question:'占空比不变，提高开关频率能减小纹波吗？',
+      cfg:[
+        ['on','每周期高电平格数',0,16,1,6,v=>v+' / 16'],
+        ['freq','开关频率',10,200,5,50,unit('kHz')],
+        ['tau','RC 时间常数',1,100,1,10,unit('μs')]
+      ],
+      chartTitle:'脉宽调制与低通滤波',legends:['原始 PWM','周期均值','RC 输出'],x:'时间 / PWM 周期',y:'电压 (V)',
+      formula:'V<sub>avg</sub> = D · V<sub>DD</sub>',
+      model:'3.3 V 理想 PWM，每周期分成 16 格。一阶 RC 低通由稳态初值开始，输出无负载。横轴始终显示四个周期，每格实际时长随频率改变。',
+      preset:'固定半占空比，观察高频平滑',
+      apply:s=>{s.on=8;s.freq=200;s.tau=20},
+      render:({on,freq,tau})=>{
+        const d=on/16, ratio=1000/(freq*tau)
+        const hi=Math.expm1(-d*ratio)/Math.expm1(-ratio),lo=hi*Math.exp(-(1-d)*ratio)
+        const phase=u=>4*u%1
+        const filtered=u=>{
+          const x=phase(u)
+          return x<d?1-(1-lo)*Math.exp(-x*ratio):hi*Math.exp(-(x-d)*ratio)
+        }
+        return {
+          plot:plot({xt:['0','1','2','3','4'],yt:['3.3','2.2','1.1','0'],
+            curves:[u=>Number(phase(u)<d),()=>d,filtered],dots:[],label:'PWM 占空比 '+pct(d)+'，平均电压 '+fmt(d*3.3,4)+' V'}),
+          readings:stat('占空比',pct(d))+stat('平均电压',fmt(d*3.3,4)+' V')+stat('峰峰纹波',fmt(3300*(hi-lo),1)+' mV'),
+          note:d===0||d===1?'输入为恒定电平，RC 输出没有纹波。把格数调到 8，观察半占空比的充放电波形。':
+            '每个周期长 <b>'+fmt(1000/freq)+' μs</b>，其中 '+fmt(1000*d/freq)+' μs 为高电平。增加频率或时间常数都能减小纹波，但只有改变占空比才能改变这里的稳态均值。'
+        }
+      }
+    },
+    timing:{
+      title:'建立与保持裕量',group:eda,question:'让接收时钟晚到，为什么有时反而产生违例？',
+      cfg:[
+        ['period','时钟周期 T',600,1200,10,900,ps],
+        ['max','最慢路径延时',600,1000,10,850,ps],
+        ['min','最快路径延时',100,300,10,150,ps],
+        ['skew','时钟偏斜 s',-200,200,10,80,ps]
+      ],
+      chartTitle:'偏斜对两类裕量的影响',legends:['建立裕量','保持裕量','零裕量'],x:'接收时钟减发送时钟 (ps)',y:'时序裕量 (ps)',
+      formula:'S<sub>su</sub> = T + s − t<sub>max</sub> − 100 ps<br>S<sub>h</sub> = t<sub>min</sub> − s − 50 ps',
+      model:'同一时钟域、单周期路径。路径延时包含时钟到 Q 和组合逻辑。建立时间 100 ps，保持时间 50 ps，忽略时钟不确定度。两点标出当前偏斜。',
+      preset:'改善建立裕量，却违反保持要求',
+      apply:s=>{s.period=900;s.max=850;s.min=150;s.skew=160},
+      render:({period,max,min,skew})=>{
+        const lower=max+100-period,upper=min-50
+        const su=skew-lower,hold=upper-skew,norm=v=>(v+800)/1600
+        const x=(skew+200)/400
+        return {
+          plot:plot({xt:['−200','−100','0','100','200'],yt:['800','400','0','−400','−800'],
+            curves:[u=>norm(400*u-200-lower),u=>norm(upper-400*u+200),()=>0.5],
+            dots:[[x,norm(su),'teal'],[x,norm(hold)]],label:'建立裕量 '+ps(su)+'，保持裕量 '+ps(hold)}),
+          readings:stat('建立裕量',ps(su))+stat('保持裕量',ps(hold))+stat('时序检查',su<0&&hold<0?'均违例':su<0?'建立违例':hold<0?'保持违例':'通过'),
+          note:(lower>upper?'<b>没有可行偏斜。</b> 必须放宽时钟周期或修改路径。':'两项都通过需要 <b>'+lower+' ps ≤ s ≤ '+upper+' ps</b>。')+
+            '偏斜每增加 10 ps，建立裕量增加 10 ps，保持裕量却减少 10 ps。单纯降频不能修复保持违例。'
+        }
+      }
+    },
+    fanout:{
+      title:'扇出与缓冲级数',group:eda,question:'负载很大时，多插几级门为何可能更快？',
+      cfg:[
+        ['load','总电容比 F',1,8,1,6,v=>2**v+' 倍'],
+        ['stages','当前级数 N',1,9,1,2,v=>v+' 级'],
+        ['p','每级寄生延时 p',1,3,0.25,1,v=>fmt(v)+' τ']
+      ],
+      chartTitle:'级数与路径延时',legends:['等倍率放大','全部同尺寸'],x:'缓冲链级数 N',y:'延时 (τ) · 对数刻度',
+      formula:'D / τ = N (p + F<sup>1/N</sup>)',
+      model:'简化逻辑努力模型，每级逻辑努力为 1，τ 为单位延时。首级尺寸固定，级数为整数，连线仅辅助读图。绿点为当前等倍率方案，忽略极性、分支和布线。',
+      preset:'自动选择最快的整数级数',
+      apply:s=>{s.stages=bestStages(2**s.load,s.p)},
+      render:({load,stages,p})=>{
+        const f=2**load,best=bestStages(f,p)
+        const delay=n=>n*(p+f**(1/n)),uniform=n=>n*p+n-1+f
+        const scale=v=>(Math.log2(v)-1)/8
+        const path=cost=>u=>{
+          const x=1+8*u,n=Math.min(8,Math.floor(x))
+          return scale(cost(n))+(x-n)*(scale(cost(n+1))-scale(cost(n)))
+        }
+        return {
+          plot:plot({xt:['1','3','5','7','9'],yt:['512','128','32','8','2'],curves:[path(delay),path(uniform)],
+            dots:[[(stages-1)/8,scale(delay(stages)),'teal']],label:'总电容比 '+f+'，等倍率方案的最优级数为 '+best}),
+          readings:stat('每级电容比',fmt(f**(1/stages))+' 倍')+stat('当前延时',fmt(delay(stages))+' τ')+stat('最优级数',best+' 级'),
+          note:'把负载拆给多级驱动，每一级的电容比会下降，但每多一级也多付出 '+fmt(p)+' τ 的寄生延时。当前参数下，<b>'+best+' 级</b>的等倍率方案最快，延时为 '+fmt(delay(best))+' τ。'
+        }
+      }
+    },
+    wire:{
+      title:'互连 RC 延迟',group:eda,question:'把长线的电容全放在末端，会高估多少延时？',
+      cfg:[
+        ['length','互连长度',0.1,2,0.05,1.5,unit('mm')],
+        ['r','单位长度电阻',0.1,0.3,0.01,0.25,unit('Ω/μm')],
+        ['c','单位长度电容',0.1,0.3,0.01,0.25,unit('fF/μm')]
+      ],
+      chartTitle:'均匀互连与集中负载',legends:['分布 RC','线电容集中到末端'],x:'线长 (mm)',y:'Elmore 时间常数 (ps)',
+      formula:'τ = R<sub>d</sub>(C<sub>L</sub> + C) + R(C<sub>L</sub> + C / 2)',
+      model:'驱动电阻 100 Ω，末端负载 50 fF。R、C 是全线总电阻和总电容，绿点标出当前长度。Elmore 一阶矩用于比较延时趋势，不直接代表 50% 交越时间。',
+      preset:'对比 2 mm 长线的两种模型',
+      apply:s=>{s.length=2;s.r=0.3;s.c=0.3},
+      render:({length,r,c})=>{
+        const delay=(l,k)=>(100*(50+1000*l*c)+1000*l*r*(50+k*1000*l*c))/1000
+        const dist=delay(length,0.5),lumped=delay(length,1)
+        return {
+          plot:plot({xt:['0','0.5','1','1.5','2'],yt:['500','375','250','125','0'],
+            curves:[u=>delay(2*u,0.5)/500,u=>delay(2*u,1)/500],dots:[[length/2,dist/500,'teal']],
+            label:'均匀互连的 Elmore 时间常数为 '+ps(dist)+'，线电容全部集中到末端时为 '+ps(lumped)}),
+          readings:stat('全线电阻',fmt(1000*length*r)+' Ω')+stat('全线电容',fmt(1000*length*c)+' fF')+stat('分布 RC 延时',ps(dist)),
+          note:'集中模型把每一份线电容都算在全部线电阻之后，结果高估 <b>'+ps(lumped-dist)+'</b>。均匀布线时平均只经过一半线电阻。线长翻倍后，两种模型的差值变为四倍。'
+        }
+      }
+    },
+    irdrop:{
+      title:'线宽与 IR 压降',group:eda,question:'总电流相同，负载更靠近供电端会有什么变化？',
+      cfg:[
+        ['width','金属线宽',1,8,0.25,2,unit('μm')],
+        ['sheet','方块电阻',20,100,5,60,unit('mΩ/□')],
+        ['current','负载总电流',1,5,0.25,4,unit('mA')]
+      ],
+      chartTitle:'供电线沿途电压',legends:['末端集中取电','沿线均匀取电'],x:'距电源的距离 (μm)',y:'供电电压 (V)',
+      formula:'R = R<sub>□</sub> L / W　　ΔV = IR',
+      model:'长度 1 mm、等宽金属线，左端由理想 1 V 电源供电。比较末端恒流负载与沿线连续均匀取电。忽略回流路径、过孔、电感和温度变化。只考虑稳态压降。',
+      preset:'观察窄线重载下的压降',
+      apply:s=>{s.width=1;s.sheet=100;s.current=5},
+      render:({width,sheet,current})=>{
+        const squares=1000/width,r=sheet*squares/1000,mv=current*r
+        return {
+          plot:plot({xt:['0','250','500','750','1000'],yt:['1','0.9','0.8','0.7','0.6','0.5'],
+            curves:[u=>1-mv*u/500,u=>1-mv*(u-u*u/2)/500],dots:[],
+            label:'末端集中取电时的压降为 '+fmt(mv)+' mV，均匀取电时减半'}),
+          readings:stat('方块数',fmt(squares))+stat('全线电阻',fmt(r)+' Ω')+stat('集中负载压降',fmt(mv)+' mV'),
+          note:'集中取电时，全线都流过 '+fmt(current)+' mA。均匀取电时，沿线电流逐渐降至零，末端压降只有 <b>'+fmt(mv/2)+' mV</b>。把线宽加倍，两种压降都会减半。'
+        }
+      }
+    }
+  }
+}
+
+;
+'use strict'
+// Generic teaching examples, independent of foundry models and external files.
+window.makePhysics=({hz,fmt,stat,plot})=>{
+  const devices='器件物理', rf='射频通信'
+  const unit=u=>v=>fmt(v)+' '+u
+  const volt=unit('V'), db=unit('dB'), dbm=unit('dBm'), ohm=unit('Ω')
+  const kq=1.380649e-23/1.602176634e-19  // V/K
+  const thermal=300*kq
+  const current=i=>{
+    const power=Math.max(-5,Math.min(0,Math.floor(Math.log10(i)/3)))
+    return fmt(i/10**(3*power))+' '+['f','p','n','μ','m',''][power+5]+'A'
+  }
+  // Abrupt silicon p-n junction, concentrations in cm⁻³, results in SI.
+  const barrier=n=>thermal*Math.log(1e17*10**n/1e20)
+  const MHz=f=>hz(f*1e6)
+  return {
+    diode:{
+      group:devices,title:'PN 结正向伏安特性',
+      question:'电压只增加几十毫伏，电流为什么能翻好几倍？',
+      cfg:[
+        ['v','正向电压',0.1,0.5,0.001,0.4,v=>fmt(v,3)+' V'],
+        ['n','理想因子 n',1,2,0.05,1.4,v=>fmt(v)],
+        ['is','饱和电流 Iₛ',1,10,1,2,unit('pA')]
+      ],
+      chartTitle:'正向电流随偏压的变化',legends:['当前理想因子','理想因子为 1'],
+      x:'正向电压 (V)',y:'正向电流 (A) · 对数刻度',
+      formula:'I = Iₛ [exp(V / nVₜ) − 1]',
+      model:'温度 300 K，热电压 Vₜ 约 25.85 mV。比较两只饱和电流相同的二极管，忽略串联电阻和大电流效应。绿点为工作点。',
+      preset:'观察 n = 1 时的斜率',
+      apply:s=>{s.n=1;s.v=0.4},
+      render:({v,n,is})=>{
+        const i0=is*1e-12
+        const amp=(x,m)=>i0*Math.expm1(x/(m*thermal))
+        const y=i=>(Math.log10(i)+12)/10
+        const trace=m=>u=>y(amp(0.1+0.4*u,m))
+        const i=amp(v,n), vt=n*thermal, step=vt*Math.log(10)
+        const resistance=vt/(i+i0), j=Math.min(3,Math.floor(Math.log10(resistance)/3))
+        return {
+          plot:plot({xt:['0.1','0.2','0.3','0.4','0.5'],yt:['10m','100μ','1μ','10n','100p','1p'],
+            curves:[trace(n),trace(1)],dots:[[(v-0.1)/0.4,y(i),'teal']],
+            label:'正向电流随电压指数增加，工作点电流 '+current(i)}),
+          readings:stat('正向电流',current(i))+stat('微分电阻',fmt(resistance/10**(3*j))+' '+['Ω','kΩ','MΩ','GΩ'][j])+stat('热电压',fmt(thermal*1000)+' mV'),
+          note:'当电流远大于饱和电流时，每升高约 <b>'+fmt(step*1000,1)+' mV</b>，电流就增至原来的十倍。试着把理想因子从 1 调到 2，观察半对数图上的斜率。'
+        }
+      }
+    },
+    junction:{
+      group:devices,title:'耗尽层与结电容',
+      question:'反向电压越高，为什么结电容反而越小？',
+      cfg:[
+        ['vr','反向电压',0,5,0.01,1,volt],
+        ['n','施主浓度',15,17,0.05,16,v=>fmt(10**(v-15))+' × 10¹⁵ cm⁻³'],
+        ['a','结面积',100,1000,25,400,unit('μm²')]
+      ],
+      chartTitle:'相对零偏压的变化',legends:['耗尽层宽度','结电容'],
+      x:'反向电压 (V)',y:'相对零偏值 (倍)',
+      formula:'W ∝ √(V<sub>bi</sub> + V<sub>R</sub>)　Cⱼ = εA / W',
+      model:'300 K 硅突变结的耗尽近似。受主浓度 10¹⁷ cm⁻³，本征载流子浓度取 10¹⁰ cm⁻³，相对介电常数取 11.7。仅计算平面结的耗尽电容。',
+      preset:'把耗尽层宽度调到零偏的两倍',
+      apply:s=>{s.vr=+((3*barrier(s.n)).toFixed(2))},
+      render:({vr,n,a})=>{
+        const bi=barrier(n), eps=11.7*8.8541878128e-12
+        const w=Math.sqrt(2*eps/1.602176634e-19*(bi+vr)*(1e-17+10**(-n))*1e-6)
+        const c=eps*a*1e-12/w, scale=v=>Math.sqrt(1+v/bi), factor=scale(vr)
+        return {
+          plot:plot({xt:['0','1','2','3','4','5'],yt:['3','2','1','0'],
+            curves:[u=>scale(5*u)/3,u=>1/(3*scale(5*u))],
+            dots:[[vr/5,factor/3,'teal'],[vr/5,1/(3*factor),'teal']],
+            label:'反向偏压增大，耗尽层加宽，结电容减小至零偏时的 '+fmt(100/factor)+'%'}),
+          readings:stat('内建电势',fmt(bi,3)+' V')+stat('耗尽层宽度',fmt(w*1e6,3)+' μm')+stat('结电容',fmt(c*1e15)+' fF'),
+          note:'当前耗尽层宽度为零偏时的 <b>'+fmt(factor)+' 倍</b>，结电容为零偏时的 <b>'+fmt(100/factor,1)+'%</b>。把结面积加倍，留意实际电容的读数。两条曲线按各自的零偏值归一化，因此形状不随面积改变。'
+        }
+      }
+    },
+    gm:{
+      group:devices,title:'NMOS 转移特性与跨导',
+      question:'怎样从漏电流曲线的切线读出跨导？',
+      cfg:[
+        ['vg','栅源电压 VGS',0,1.5,0.01,1.15,volt],
+        ['vt','阈值电压 VTH',0.3,0.7,0.05,0.5,volt],
+        ['beta','导电参数 β',0.5,2,0.1,1.5,unit('mA/V²')]
+      ],
+      chartTitle:'转移曲线和工作点切线',legends:['漏电流','局部切线'],
+      x:'栅源电压 (V)',y:'漏电流 (mA)',
+      formula:'I<sub>D</sub> = βV<sub>OV</sub>² / 2　gₘ = βV<sub>OV</sub>',
+      model:'长沟道平方律，过驱动电压取 VGS − VTH。固定 VDS 为 1.5 V，使导通的器件处于饱和区。阈值以下电流按零处理，忽略沟道长度调制。切线仅用于小信号近似。',
+      preset:'切换到 200 mV 过驱动',
+      apply:s=>{s.vg=+(s.vt+0.2).toFixed(2)},
+      render:({vg,vt,beta})=>{
+        const id=v=>beta*Math.max(0,v-vt)**2/2
+        const gm=beta*Math.max(0,vg-vt), i=id(vg)
+        return {
+          plot:plot({xt:['0','0.3','0.6','0.9','1.2','1.5'],yt:['1.5','1','0.5','0'],
+            curves:[u=>id(1.5*u)/1.5,u=>(i+gm*(1.5*u-vg))/1.5],
+            dots:[[vg/1.5,i/1.5,'teal']],label:'漏电流对栅源电压的局部斜率为 '+fmt(gm,3)+' mS'}),
+          readings:stat('漏电流',fmt(i*1000,3)+' μA')+stat('跨导',fmt(gm,3)+' mS')+stat('过驱动电压',fmt(1000*(vg-vt))+' mV'),
+          note:gm===0?'当前栅压未超过阈值，平方律模型中的跨导为零。实际器件在这一带的微小电流可以在「亚阈值摆幅」中观察。':
+            '栅压上升 10 mV 时，切线预测电流增加 <b>'+fmt(10*gm,3)+' μA</b>，平方律计算得到 '+fmt(1000*(id(vg+0.01)-i),3)+' μA。过驱动越小，固定幅度的小信号近似相对误差越大。'
+        }
+      }
+    },
+    swing:{
+      group:devices,title:'亚阈值摆幅',
+      question:'同样降低 120 mV 栅压，漏电流会减小几个数量级？',
+      cfg:[
+        ['drop','栅压降低量',0,240,1,120,unit('mV')],
+        ['temp','绝对温度',250,400,5,325,unit('K')],
+        ['n','亚阈值因子 n',1,2,0.05,1.4,v=>fmt(v)]
+      ],
+      chartTitle:'弱反型区的电流衰减',legends:['当前条件','300 K，n = 1'],
+      x:'相对参考栅压的变化 (mV)',y:'漏电流 (A) · 对数刻度',
+      formula:'S = ln(10) · n kT / q',
+      model:'弱反型、漏压远大于热电压。为单独比较斜率，将各曲线在参考栅压下的漏电流统一为 100 nA。忽略阈值和参考电流随温度的漂移。',
+      preset:'室温理想极限，栅压降低 60 mV',
+      apply:s=>{s.drop=60;s.temp=300;s.n=1},
+      render:({drop,temp,n})=>{
+        const ideal=1000*Math.LN10*thermal, ss=ideal*n*temp/300
+        const trace=s=>u=>1-240*(1-u)/(6*s)
+        const decades=drop/ss, i=1e-7*10**(-decades)
+        return {
+          plot:plot({xt:['−240','−180','−120','−60','0'],yt:['100n','1n','10p','100f'],
+            curves:[trace(ss),trace(ideal)],dots:[[1-drop/240,1-decades/6,'teal']],
+            label:'弱反型区工作点电流为 '+current(i)+'，摆幅 '+fmt(ss)+' mV/dec'}),
+          readings:stat('摆幅 S',fmt(ss,1)+' mV/dec')+stat('漏电流',current(i))+stat('下降数量级',fmt(decades)+' 级'),
+          note:'栅压每降低 <b>'+fmt(ss,1)+' mV</b>，电流就降至原来的十分之一。固定 n 和栅压降低量，提高温度，观察达到相同抑制程度还需要多少额外的栅压变化。'
+        }
+      }
+    },
+    im3:{
+      group:rf,title:'双音三阶互调',
+      question:'每个输入音调降低 1 dB，互调干扰会下降多少？',
+      cfg:[
+        ['pin','每音输入功率',-40,-10,1,-20,dbm],
+        ['ip3','输入三阶截点 IIP3',0,20,1,5,dbm],
+        ['gain','小信号功率增益',0,20,1,15,db]
+      ],
+      chartTitle:'双音测试中的输出功率',legends:['单个基波','单个 IM3 产物'],
+      x:'每音输入功率 (dBm)',y:'每音输出功率 (dBm)',
+      formula:'P<sub>IM3</sub> = 3Pᵢₙ + G − 2IIP3',
+      model:'输入 900 和 901 MHz 两个等功率正弦波，三阶互调分别落在 899 和 902 MHz。采用小信号三阶外推，功率用 dBm，增益用 dB。忽略压缩与噪声底。',
+      preset:'将默认每音输入降低 10 dB',
+      apply:s=>{s.pin=-30;s.ip3=5;s.gain=15},
+      render:({pin,ip3,gain})=>{
+        const y=p=>(p+160)/180
+        const base=p=>p+gain, spur=p=>3*p+gain-2*ip3
+        return {
+          plot:plot({xt:['−40','−30','−20','−10'],yt:['20','−25','−70','−115','−160'],
+            curves:[u=>y(base(30*u-40)),u=>y(spur(30*u-40))],
+            dots:[base,spur].map(fn=>[(pin+40)/30,y(fn(pin)),'teal']),
+            label:'基波与互调功率差 '+db(2*(ip3-pin))}),
+          readings:stat('单音输出',dbm(base(pin)))+stat('互调输出',dbm(spur(pin)))+stat('相对基波',2*(pin-ip3)+' dBc'),
+          note:'每音输入降低 1 dB，基波下降 1 dB，三阶互调下降 <b>3 dB</b>，两者间距增加 2 dB。试着只改增益，看看当前的 <b>'+db(2*(ip3-pin))+'</b> 间距会不会变。'
+        }
+      }
+    },
+    image:{
+      group:rf,title:'混频与镜像频率',
+      question:'两个不同频率的电台，为什么会落到同一个中频？',
+      cfg:[
+        ['carrier','目标射频',900,1100,5,1000,MHz],
+        ['inter','中频',10,80,5,40,MHz],
+        ['high','本振注入方式',0,1,1,0,v=>v?'高侧':'低侧']
+      ],
+      chartTitle:'本振两侧的差频映射',legends:['混频后的差频','目标中频'],
+      x:'输入射频 (MHz)',y:'差频 (MHz)',
+      formula:'f<sub>IF</sub> = |f<sub>RF</sub> − f<sub>LO</sub>|',
+      model:'理想实数混频器只观察差频，忽略和频与高次混频。高侧注入时本振高于目标射频。绿点是目标信号，橙点是同样能通过中频滤波器的镜像信号。',
+      preset:'切换本振到另一侧',
+      apply:s=>{s.high=1-s.high},
+      render:({carrier,inter,high})=>{
+        const sign=high?1:-1, lo=carrier+sign*inter, mirror=lo+sign*inter
+        return {
+          plot:plot({xt:[-100,-50,0,50,100].map(d=>lo+d),yt:['100','75','50','25','0'],
+            curves:[u=>Math.abs(2*u-1),()=>inter/100],
+            dots:[[(carrier-lo+100)/200,inter/100,'teal'],[(mirror-lo+100)/200,inter/100,'orange']],
+            label:'目标 '+MHz(carrier)+' 和镜像 '+MHz(mirror)+' 都变换到 '+MHz(inter)}),
+          readings:stat('本振频率',MHz(lo))+stat('镜像频率',MHz(mirror))+stat('目标与镜像间距',MHz(2*inter)),
+          note:'横轴随本振移动。目标和镜像到本振的距离都是 <b>'+MHz(inter)+'</b>。中频滤波器无法区分它们，因此可在混频前用射频滤波器衰减位于目标'+(high?'上方':'下方')+'的镜像。'
+        }
+      }
+    },
+    friis:{
+      group:rf,title:'级联噪声系数',
+      question:'前级增益提高后，后级噪声还会有多大影响？',
+      cfg:[
+        ['gain','第一级功率增益',0,30,0.5,10,db],
+        ['first','第一级噪声系数',1,4,0.1,2,db],
+        ['second','第二级噪声系数',6,18,0.5,12,db]
+      ],
+      chartTitle:'两级接收机的噪声系数',legends:['两级级联','仅第一级'],
+      x:'第一级功率增益 (dB)',y:'噪声系数 NF (dB)',
+      formula:'F = F₁ + (F₂ − 1) / G₁',
+      model:'两级线性放大器匹配连接，噪声互不相关。公式中的噪声因子 F 和可用功率增益 G 取线性比值。输入和读数以 dB 表示，NF = 10 log₁₀ F。',
+      preset:'把第一级增益提高到 25 dB',
+      apply:s=>{s.gain=25},
+      render:({gain,first,second})=>{
+        const f1=10**(first/10), excess=10**(second/10)-1
+        const total=g=>10*Math.log10(f1+excess/10**(g/10))
+        const nf=total(gain), extra=nf-first
+        const min=10*Math.log10(excess/(f1*(10**0.05-1)))
+        return {
+          plot:plot({xt:['0','5','10','15','20','25','30'],yt:['20','15','10','5','0'],
+            curves:[u=>total(30*u)/20,()=>first/20],dots:[[gain/30,nf/20,'teal']],
+            label:'当前级联噪声系数 '+db(nf)+'，比第一级增加 '+db(extra)}),
+          readings:stat('总噪声系数',db(nf))+stat('后级增加量',db(extra))+stat('前级线性增益',fmt(10**(gain/10))+' 倍'),
+          note:'若希望第二级带来的额外噪声系数不超过 0.5 dB，第一级增益至少需要 <b>'+db(Math.ceil(min*2)/2)+'</b>（按滑块步进取整）。前级增益过大也会减小后级的过载余量。'
+        }
+      }
+    },
+    quarter:{
+      group:rf,title:'四分之一波长变换器',
+      question:'插入一段传输线，怎样让 200 Ω 负载与 50 Ω 馈线匹配？',
+      cfg:[
+        ['load','负载电阻',25,200,5,200,ohm],
+        ['zt','变换段特性阻抗',25,125,1,75,ohm],
+        ['f','信号频率',0.1,4,0.01,2,unit('GHz')]
+      ],
+      chartTitle:'反射功率与信号频率',legends:['插入变换段','直接连接'],
+      x:'信号频率 (GHz)',y:'反射功率占比 (%)',
+      formula:'Zᵢₙ(f₀) = Zₜ² / Rₗ　Zₜ = √(Z₀Rₗ)',
+      model:'50 Ω 馈线与纯电阻负载之间接一段无损、无色散的传输线，在 2 GHz 时长度为四分之一波长。上式第二项是中心频率的匹配条件。绿点为当前频率。',
+      preset:'用 100 Ω 线段匹配 200 Ω 负载',
+      apply:s=>{s.load=200;s.zt=100;s.f=2},
+      render:({load,zt,f})=>{
+        const z=50, direct=((load-z)/(load+z))**2
+        // Evaluate |Γ|² in sin/cos form so the quarter-wave limit stays finite.
+        const reflected=u=>{
+          const c=zt*Math.cos(Math.PI*u), s=Math.sin(Math.PI*u)
+          const num=((load-z)*c)**2+((zt*zt-z*load)*s)**2
+          const den=((load+z)*c)**2+((zt*zt+z*load)*s)**2
+          return num/den
+        }
+        const now=reflected(f/4), match=Math.sqrt(z*load)
+        return {
+          plot:plot({xt:['0','1','2','3','4'],yt:['100','75','50','25','0'],
+            curves:[reflected,()=>direct],dots:[[f/4,now,'teal']],
+            label:'反射功率占比 '+fmt(100*now)+'%，直连时为 '+fmt(100*direct)+'%'}),
+          readings:stat('当前反射功率比',fmt(100*now)+'%')+stat('2 GHz 输入阻抗',ohm(zt*zt/load))+stat('匹配所需 Zₜ',ohm(match)),
+          note:'在 2 GHz，匹配所需的特性阻抗为 <b>'+ohm(match)+'</b>。'+(Number.isInteger(match)?'':'滑块按 1 Ω 步进，可取近似值。')+'将频率调至 4 GHz，线长变为半个波长，输入阻抗重新等于 <b>'+ohm(load)+'</b>，反射与直连相同。'
+        }
+      }
+    }
+  }
+}
+
+;
+'use strict'
+// Dimensionless growth and diffusion coefficients are illustrative, not process recipes.
+window.makeProcess = ({fmt,stat,plot}) => {
+  const fab='微纳工艺', mat='材料表征'
+  const unit=u=>x=>fmt(x,3)+' '+u
+  const num=x=>fmt(x,3), nm=unit('nm'), mv=unit('mV')
+  const pct=x=>fmt(100*x,2)+'%'
+  const fraction=['1','0.75','0.5','0.25','0']
+  const square=x=>x*x
+  return {
+    litho:{
+      group:fab,title:'光刻分辨率与焦深',
+      question:'数值孔径加倍，能印的线条和允许的离焦范围怎样变化？',
+      cfg:[
+        ['na','数值孔径 NA',0.4,1,0.01,0.45,num],
+        ['lambda','波长 λ',200,400,5,300,nm],
+        ['k','分辨率系数 k₁',0.3,0.75,0.01,0.5,num]
+      ],
+      chartTitle:'成像尺寸与对焦余量',legends:['最小线宽','焦深'],
+      x:'数值孔径 NA',y:'长度 (nm)',
+      formula:'CD = k₁λ / NA　DOF = k₂λ / NA²',
+      model:'采用瑞利尺度关系。这里用 k₂ = 0.5 定义焦深，固定成像介质和判据。两个标记对应同一数值孔径。忽略像差和光刻胶非线性。',
+      preset:'将 NA 设为 0.90',
+      apply:s=>{s.na=0.9},
+      render:({na,lambda,k})=>{
+        const cd=a=>k*lambda/a, dof=a=>0.5*lambda/square(a)
+        const u=(na-0.4)/0.6
+        return {
+          plot:plot({xt:['0.4','0.55','0.7','0.85','1'],yt:['1280','960','640','320','0'],
+            curves:[cd,dof].map(f=>v=>f(0.4+0.6*v)/1280),
+            dots:[[u,cd(na)/1280,'teal'],[u,dof(na)/1280,'orange']],
+            label:'最小线宽和焦深随数值孔径增大而减小，当前焦深 '+nm(dof(na))}),
+          readings:stat('最小线宽',fmt(cd(na),1)+' nm')+stat('焦深',fmt(dof(na),1)+' nm')+stat('焦深 / 线宽',fmt(dof(na)/cd(na))),
+          note:'与 NA = 0.45 相比，最小线宽变为 <b>'+pct(0.45/na)+'</b>，焦深变为 <b>'+pct(square(0.45/na))+'</b>。增大孔径能分辨更细的线条，也让晶圆表面的高度起伏更容易造成失焦。'
+        }
+      }
+    },
+    diffusion:{
+      group:fab,title:'扩散浓度剖面',
+      question:'杂质总量不变，扩散得越深，表面浓度为什么越低？',
+      cfg:[
+        ['t','归一化时间 t',0,4,0.1,1,num],
+        ['d','相对扩散系数 D',0.25,2,0.05,1,num],
+        ['x','观察深度 x / L₀',0,6,0.05,1,num]
+      ],
+      chartTitle:'有限源扩散',legends:['扩散后','初始分布'],
+      x:'深度 x / L₀',y:'浓度 / 初始表面浓度',
+      formula:'s = √(1 + Dt)　C / C₀ = e<sup>−[x/(L₀s)]²</sup> / s',
+      model:'初始为半高斯剖面，表面无通量，扩散系数均匀。L₀ 是初始浓度降到峰值 1/e 处的深度。时间单位为 L₀²/(4D₀)，D 表示相对参考扩散系数 D₀ 的倍数。',
+      preset:'让扩散宽度变为初始的两倍',
+      apply:s=>{s.t=3;s.d=1;s.x=2},
+      render:({t,d,x})=>{
+        const s=Math.sqrt(1+d*t)
+        const c=(v,w)=>Math.exp(-square(v/w))/w
+        const local=c(x,s)
+        return {
+          plot:plot({xt:['0','1.5','3','4.5','6'],yt:fraction,
+            curves:[u=>c(6*u,s),u=>c(6*u,1)],dots:[[x/6,local,'teal']],
+            label:'扩散前后的半高斯剖面，当前表面浓度是初始值的 '+pct(1/s)}),
+          readings:stat('相对宽度 s',num(s))+stat('相对峰值',pct(1/s))+stat('观察点浓度比',local<0.0001?'＜0.01%':pct(local)),
+          note:'深度为 <b>'+num(s)+' L₀</b> 时，浓度降到当前峰值的 1/e。峰值乘以宽度保持不变，因此从表面积分到无限深处的杂质总量守恒。把观察点移到较深处，比较两条曲线。'
+        }
+      }
+    },
+    oxidation:{
+      group:fab,title:'氧化层生长',
+      question:'增加相同的时间，为什么后期长出的氧化层更薄？',
+      cfg:[
+        ['t','归一化时间 t',0,8,0.1,1,num],
+        ['a','模型系数 A',0.5,2,0.05,2,num],
+        ['b','模型系数 B',0.5,2,0.05,1,num]
+      ],
+      chartTitle:'从反应限制到扩散限制',legends:['完整模型','厚膜近似'],
+      x:'归一化时间 t',y:'归一化厚度 x',
+      formula:'x² + Ax = Bt　dx/dt = B / (2x + A)',
+      model:'Deal–Grove 线性抛物模型，初始厚度取零，所有变量已无量纲化。厚膜近似 x ≈ √(Bt) 只在 x 远大于 A 时适用。该模型不描述超薄氧化层的初期偏差。',
+      preset:'观察厚膜区的平方根规律',
+      apply:s=>{s.t=8;s.a=0.5;s.b=2},
+      render:({t,a,b})=>{
+        const growth=v=>2*b*v/(Math.sqrt(a*a+4*b*v)+a)
+        const x=growth(t), speed=b/(2*x+a)
+        return {
+          plot:plot({xt:['0','2','4','6','8'],yt:['4','3','2','1','0'],
+            curves:[u=>growth(8*u)/4,u=>Math.sqrt(8*b*u)/4],dots:[[t/8,x/4,'teal']],
+            label:'氧化层生长逐渐变慢，当前归一化厚度 '+num(x)}),
+          readings:stat('厚度 x',num(x))+stat('瞬时生长速率',num(speed))+stat('相对初速',pct(speed*a/b)),
+          note:'初始斜率 B/A 为 <b>'+num(b/a)+'</b>。当厚度达到 A/2 = '+num(a/2)+' 时，速率降为初速的一半。膜越厚，氧化剂到达反应界面的扩散路径越长。'
+        }
+      }
+    },
+    yield:{
+      group:fab,title:'缺陷密度与良率',
+      question:'同样的缺陷密度下，芯片关键面积翻倍会损失多少良率？',
+      cfg:[
+        ['area','关键面积 A',10,500,5,200,unit('mm²')],
+        ['density','致命缺陷密度 D',0,1.5,0.05,0.5,unit('个/cm²')],
+        ['count','投产芯片数',100,2000,50,1000,unit('颗')]
+      ],
+      chartTitle:'无致命缺陷的概率',legends:['当前密度','密度减半'],
+      x:'关键面积 (mm²)',y:'良率 (%)',
+      formula:'μ = AD　Y = e<sup>−μ</sup>',
+      model:'泊松模型假设致命点缺陷随机、独立且均匀分布。面积先由 mm² 换算为 cm²。固定投产颗数，只估算缺陷损失，不考虑排片、冗余修复或系统性失效。',
+      preset:'将关键面积设为 400 mm²',
+      apply:s=>{s.area=400},
+      render:({area,density,count})=>{
+        const mean=area*density/100, good=Math.exp(-mean)
+        const ratio=Math.exp(-2*density)
+        return {
+          plot:plot({xt:['0','125','250','375','500'],yt:['100','75','50','25','0'],
+            curves:[u=>Math.exp(-5*u*density),u=>Math.exp(-2.5*u*density)],
+            dots:[[area/500,good,'teal']],label:'面积与良率的关系，预计良率 '+pct(good)}),
+          readings:stat('每颗平均缺陷',num(mean))+stat('预计良率',pct(good))+stat('预计良品数',fmt(count*good,1)+' 颗'),
+          note:density===0?'缺陷密度为零时，模型中的良率恒为 <b>100%</b>。调高缺陷密度，观察大面积芯片的变化。':
+            '面积由 200 增至 400 mm²，良率从 <b>'+pct(ratio)+'</b> 变为 <b>'+pct(ratio*ratio)+'</b>。两个等面积区域都必须无缺陷，因此良率相乘。预计良品数是多批次平均值。'
+        }
+      }
+    },
+    film:{
+      group:mat,title:'薄膜干涉与反射',
+      question:'在基底表面加一层透明膜，为什么反射反而更弱？',
+      cfg:[
+        ['n','膜层折射率 n',1.1,2.2,0.01,1.4,num],
+        ['thick','薄膜厚度 d',0,400,1,160,nm],
+        ['lambda','观察波长 λ',400,800,5,600,nm]
+      ],
+      chartTitle:'单层膜反射光谱',legends:['镀膜后','裸基底'],
+      x:'真空波长 (nm)',y:'反射率 (%)',
+      formula:'往返相位 δ = 4πnd / λ',
+      model:'光从空气垂直入射，基底折射率设为 2.25。用菲涅耳系数叠加薄膜内的多次反射，忽略吸收、色散及基底背面的反射。绿点标出观察波长。',
+      preset:'将 600 nm 处的反射降为零',
+      apply:s=>{s.n=1.5;s.thick=100;s.lambda=600},
+      render:({n,thick,lambda})=>{
+        const substrate=2.25, a=(1-n)/(1+n), b=(n-substrate)/(n+substrate)
+        const bare=square((1-substrate)/(1+substrate))
+        const reflect=w=>{
+          const mix=2*a*b*Math.cos(4*Math.PI*n*thick/w)
+          return Math.max(0,(a*a+b*b+mix)/(1+square(a*b)+mix))
+        }
+        const value=reflect(lambda)
+        return {
+          plot:plot({xt:['400','500','600','700','800'],yt:['16','12','8','4','0'],
+            curves:[u=>reflect(400+400*u)/0.16,()=>bare/0.16],
+            dots:[[(lambda-400)/400,value/0.16,'teal']],label:'薄膜与裸基底反射率比较，选定波长反射率 '+pct(value)}),
+          readings:stat('镀膜反射率',pct(value))+stat('裸片反射率',pct(bare))+stat('光学厚度 nd',fmt(n*thick,1)+' nm'),
+          note:'当 n = √(1 × 2.25) = <b>1.5</b> 且光学厚度为四分之一波长时，两界面反射振幅匹配并相消。对于 '+nm(lambda)+' 的光，四分之一波长为 '+nm(lambda/4)+'。把膜厚调成零，检查两条曲线是否重合。'
+        }
+      }
+    },
+    bragg:{
+      group:mat,title:'布拉格衍射',
+      question:'晶面间距增大，衍射峰会向高角度还是低角度移动？',
+      cfg:[
+        ['d','晶面间距 d',0.15,0.35,0.001,0.18,nm],
+        ['lambda','入射波长 λ',0.1,0.18,0.001,0.154,nm],
+        ['width','峰的半高全宽',0.5,5,0.1,2,v=>fmt(v)+'°']
+      ],
+      chartTitle:'一阶衍射峰位置',legends:['当前间距','d = 0.2 nm'],
+      x:'衍射角 2θ (°)',y:'归一化强度',
+      formula:'2d sin θ = λ',
+      model:'只看一组晶面的一阶布拉格反射。峰心由几何关系确定，峰形用高斯函数示意。半高全宽可单独调节，未模拟结构因子和仪器展宽。',
+      preset:'将晶面间距设为 0.25 nm',
+      apply:s=>{s.d=0.25},
+      render:({d,lambda,width})=>{
+        const angle=spacing=>360/Math.PI*Math.asin(lambda/(2*spacing))
+        const peak=angle(d),ref=angle(0.2)
+        const line=center=>u=>Math.exp(-4*Math.LN2*square((10+80*u-center)/width))
+        return {
+          plot:plot({xt:['10','30','50','70','90'],yt:fraction,
+            curves:[line(peak),line(ref)],dots:[[(peak-10)/80,1,'teal']],
+            label:'一阶衍射峰在 '+fmt(peak)+' 度，参考峰在 '+fmt(ref)+' 度'}),
+          readings:stat('掠射角 θ',fmt(peak/2)+'°')+stat('峰位 2θ',fmt(peak)+'°')+stat('相对参考峰',fmt(peak-ref)+'°'),
+          note:'横轴显示的是 <b>2θ</b>，公式中使用的是入射光与晶面的夹角 θ。固定波长，增大 d 会让满足相长干涉的角度减小。改变半高全宽，观察峰位有没有变化。'
+        }
+      }
+    },
+    afm:{
+      group:mat,title:'原子力显微镜探针展宽',
+      question:'同一个纳米台阶，为什么换了更钝的探针就显得更宽？',
+      cfg:[
+        ['r','针尖半径 R',10,50,1,15,nm],
+        ['w','真实台面宽度 W',10,80,2,40,nm],
+        ['h','台阶高度 h',2,10,0.5,8,nm]
+      ],
+      chartTitle:'扫描矩形台阶',legends:['测得轮廓','真实轮廓'],
+      x:'横向位置 (nm)',y:'高度 (nm)',
+      formula:'测得半高全宽 = W + 2√(Rh − h²/4)',
+      model:'AFM 针尖为刚性球面，扫描孤立的矩形凸台，h ≤ R。按针尖与凸台恰好接触的几何包络计算。忽略形变、针杆和反馈误差。两个绿点标出测得的半高位置。',
+      preset:'换用 50 nm 半径的钝针尖',
+      apply:s=>{s.r=50},
+      render:({r,w,h})=>{
+        const half=w/2+Math.sqrt(r*h-square(h)/4)
+        const distance=u=>Math.max(0,Math.abs(160*u-80)-w/2)
+        const trace=u=>Math.max(0,h-r+Math.sqrt(Math.max(0,r*r-square(distance(u)))))
+        return {
+          plot:plot({xt:['−80','−40','0','40','80'],yt:['10','7.5','5','2.5','0'],
+            curves:[u=>trace(u)/10,u=>distance(u)===0?h/10:0],
+            dots:[-half,half].map(x=>[(x+80)/160,h/20,'teal']),
+            label:'针尖使矩形台阶展宽，测得半高全宽 '+nm(2*half)}),
+          readings:stat('真实宽度',nm(w))+stat('半高全宽',fmt(2*half,1)+' nm')+stat('相对展宽',pct((2*half-w)/w)),
+          note:'针尖中心还没移到边缘，球面已经触及凸台。每侧的半高位置因此向外移动 <b>'+nm(half-w/2)+'</b>。固定针尖半径和高度，缩小凸台宽度，比较相对误差。'
+        }
+      }
+    },
+    fourprobe:{
+      group:mat,title:'四探针测方阻',
+      question:'电压表有固定偏置时，如何用两次读数求出真实方阻？',
+      cfg:[
+        ['rs','薄膜方阻 Rₛ',1,50,1,20,unit('Ω/□')],
+        ['i','电流幅值 I',0.1,1,0.05,0.6,unit('mA')],
+        ['offset','电压偏置 V₀',-1.5,1.5,0.05,0.35,mv]
+      ],
+      chartTitle:'换向前后的电压',legends:['实测电压','理想电压'],
+      x:'外探针电流 (mA)',y:'内探针电压 (mV)',
+      formula:'Rₛ = (π / ln 2) × (V₊ − V₋) / (2I)',
+      model:'四探针共线等间距，外针通电，内针测压。薄膜均匀，厚度远小于针距，边缘足够远。假设偏置不随电流方向变化，两个绿点对应正反向测量。',
+      preset:'观察小电流下的偏置误差',
+      apply:s=>{s.rs=10;s.i=0.1;s.offset=0.8},
+      render:({rs,i,offset})=>{
+        const factor=Math.LN2/Math.PI
+        const voltage=current=>current*rs*factor
+        const vp=voltage(i)+offset, vm=voltage(-i)+offset
+        const limit=Math.ceil(voltage(1)+1.5), norm=v=>0.5+v/(2*limit)
+        return {
+          plot:plot({xt:['−1','−0.5','0','0.5','1'],yt:[limit,limit/2,0,-limit/2,-limit].map(num),
+            curves:[u=>norm(voltage(2*u-1)+offset),u=>norm(voltage(2*u-1))],
+            dots:[[(1-i)/2,norm(vm),'teal'],[(1+i)/2,norm(vp),'teal']],
+            label:'电流与内探针电压的线性关系，实测曲线偏移 '+mv(offset)}),
+          readings:stat('正向电压 V₊',mv(vp))+stat('反向电压 V₋',mv(vm))+stat('换向后方阻',fmt((vp-vm)/(2*i*factor))+' Ω/□'),
+          note:'只用正向读数会得到 <b>'+fmt(vp/(i*factor))+' Ω/□</b>。反向通电后，电阻产生的压降变号，固定偏置保持不变。两次测量相减消除偏置，取平均则得到偏置 '+mv(offset)+'。'
+        }
+      }
+    }
+  }
+}
+
+;
+'use strict'
+window.makeBench=({hz,fmt,stat,plot})=>{
+ const txt=u=>n=>fmt(n,3)+' '+u,volts=txt('V'),mv=txt('mV'),ns=txt('ns'),pf=txt('pF'),kohm=txt('kΩ')
+ const t=(n,m=0)=>Array.from({length:5},(_,i)=>fmt(m+i*(n-m)/4,2))
+ const group='工程测试',pi=Math.PI,cap=['c','总线电容',20,400,10,150,pf]
+ const clip=(v,l)=>Math.max(-l,Math.min(l,v))
+ const osc=['bw','示波器带宽',20,500,10,100,txt('MHz')]
+ return {
+  invert:{
+   group:'模拟电路',title:'反相放大器与削顶',question:'反馈电阻加倍，输出也一定加倍吗？',
+   cfg:[['rf','反馈电阻 Rf',1,100,1,20,kohm],['a','输入峰值',0.1,2,0.1,1,volts],['rail','输出摆幅上限 ±',1,5,0.25,3,volts]],
+   chartTitle:'正弦输入与输出摆幅',legends:['输入','实际输出'],x:'时间 (ms) · 1 kHz',y:'电压 (V)',
+   formula:'V<sub>out</sub> = −R<sub>f</sub> V<sub>in</sub> / R<sub>in</sub>',
+   model:'Rin = 10 kΩ，同相端接地。假设输入电流为零、开环增益无穷大，线性区外按对称输出限幅处理。未计带宽、压摆率或负载。',
+   preset:'观察 5 倍反相增益的削顶',apply:s=>Object.assign(s,{rf:50,a:1,rail:3}),
+   render:({rf,a,rail})=>{
+    const g=rf/10,v=u=>a*Math.sin(4*pi*u)
+    return {plot:plot({xt:t(2),yt:[5,2.5,0,-2.5,-5],curves:[u=>0.5+v(u)/10,u=>0.5+clip(-g*v(u),rail)/10],label:'反相放大器输入与经摆幅限幅的输出'}),
+     readings:stat('线性增益','−'+fmt(g)+' 倍')+stat('输出峰值',volts(Math.min(g*a,rail)))+stat('最大线性输入',volts(rail/g)),
+     note:`线性模型预计峰值为 <b>${volts(g*a)}</b>。${g*a>rail+1e-10?'输出已经削顶。减小反馈电阻或输入幅度，直到正弦恢复。':'输入正峰对应输出负峰。保持输入不变，增大反馈电阻，观察何时出现平台。'}`}
+   }
+  },
+  probe:{
+   group,title:'示波器探头的负载',question:'接上探头后，电路的带宽为什么变小？',
+   cfg:[['r','信号源内阻',1,50,1,10,kohm],['c','节点自身电容',2,60,1,8,pf],['p','探头输入电容',1,100,1,12,pf]],
+   chartTitle:'探头接入前后的幅频响应',legends:['原始节点','接入探头'],x:'频率 (Hz) · 对数刻度',y:'增益 (dB)',
+   formula:'f<sub>c</sub> = 1 / [2πR (C + C<sub>p</sub>)]',
+   model:'将被测节点视为带内阻的理想源。高阻探头只计并联电容，忽略探头输入电阻、地线电感和示波器自身带宽。',
+   preset:'换用 2 pF 低电容探头',apply:s=>{s.p=2},
+   render:({r,c,p})=>{
+    const fc=n=>1e9/(2*pi*r*n),a=fc(c),b=fc(c+p)
+    return {plot:plot({xt:['10k','100k','1M','10M','100M'],yt:[0,-20,-40,-60,-80],curves:[a,b].map(f=>u=>1-Math.log10(1+(10**(4+4*u)/f)**2)/8),label:'探头电容增加后，高频部分的信号先衰减'}),
+     readings:stat('原带宽',hz(a))+stat('测得带宽',hz(b))+stat('带宽损失',fmt(100*(1-b/a))+'%'),
+     note:`测量后保留了原带宽的 <b>${fmt(100*b/a)}%</b>。即使直流输入阻抗很高，探头并联电容仍会拖慢快速边沿。`}
+   }
+  },
+  rise:{
+   group,title:'带宽与上升时间',question:'示波器带宽有限时，边沿会慢多少？',
+   cfg:[osc,['tr','信号上升时间',1,20,0.5,3,ns]],
+   chartTitle:'带宽对阶跃边沿的影响',legends:['原始信号','仪器显示'],x:'相对边沿中心时间 (ns)',y:'归一化幅度',
+   formula:'t<sub>测</sub> ≈ √(t<sub>信号</sub>² + t<sub>仪器</sub>²)',
+   model:'使用高斯低通模型，以 10% 至 90% 定义上升时间。高斯响应下仪器上升时间约为 0.34 / BW。图中已对齐两个波形的中点。',
+   preset:'对比 1 ns 边沿与 100 MHz 示波器',apply:s=>{s.bw=100;s.tr=1},
+   render:({bw,tr})=>{
+    const inst=340/bw,both=Math.hypot(inst,tr)
+    const erf=x=>{const a=Math.abs(x),v=1/(1+0.3275911*a);return Math.sign(x)*(1-(((((1.061405429*v-1.453152027)*v+1.421413741)*v-0.284496736)*v+0.254829592)*v)*Math.exp(-a*a))}
+    return {plot:plot({xt:t(24,-24),yt:t(0,1),curves:[tr,both].map(w=>u=>0.5+0.5*erf(1.8123876*(48*u-24)/w)),label:'高斯模型中测量带宽把信号边沿展宽'}),
+     readings:stat('仪器上升时间',ns(inst))+stat('显示上升时间',ns(both))+stat('相对偏差',fmt(100*(both/tr-1))+'%'),
+     note:`让示波器带宽提高一倍，仪器自身的上升时间就会减半。若想让偏差小于 5%，在此模型下带宽需要超过 <b>${fmt(340/tr/Math.sqrt(1.05**2-1),1)} MHz</b>。`}
+   }
+  },
+  pullup:{
+   group,title:'I²C 上拉与总线电容',question:'怎样让信号更快回到高电平，又不过度耗电？',
+   cfg:[['r','上拉电阻',1,10,0.1,4.7,kohm],cap,['v','上拉电源',1.8,3.3,0.1,3.3,volts]],
+   chartTitle:'开漏输出释放后的上升沿',legends:['总线电压','电源的 70%'],x:'释放后的时间 (µs)',y:'电压 (V)',
+   formula:'t<sub>30–70%</sub> = RC ln(7 / 3)',
+   model:'低电平按 0 V 计。开漏管释放后，上拉电阻给总线电容充电。绿点为 70% 电平处，模型不计漏电和驱动管压降。',
+   preset:'将上拉电阻减到 1 kΩ',apply:s=>{s.r=1},
+   render:({r,c,v})=>{
+    const tau=r*c,span=5
+    return {plot:plot({xt:t(span),yt:t(0,4),curves:[u=>v*(1-Math.exp(-span*1000*u/tau))/4,()=>0.7*v/4],dots:[[-Math.log(0.3)*tau/5000,0.7*v/4,'teal']],label:'开漏总线从零上升到高电平'}),
+     readings:stat('30–70% 时间',ns(tau*Math.log(7/3)))+stat('低态电流',fmt(v/r)+' mA')+stat('低态功耗',fmt(v*v/r)+' mW'),
+     note:`上拉电阻减半时，上升时间减半，低电平时的静态功耗却翻倍。固定 R，比较不同走线和器件带来的总线电容。`}
+   }
+  },
+  shunt:{
+   group,title:'分流电阻与电流测量',question:'测量信号更大，付出的功耗代价是多少？',
+   cfg:[['r','分流电阻',1,50,1,10,txt('mΩ')],['i','被测电流',0.1,5,0.1,2,txt('A')],['off','输入失调',10,500,10,100,txt('µV')]],
+   chartTitle:'分流电阻上的压降',legends:['理想压降','当前电流下的读数'],x:'负载电流 (A)',y:'差分电压 (mV)',
+   formula:'V = IR　·　P = I²R',
+   model:'输入失调按正值叠加，橙色虚线是当前电流下含失调的读数。只考虑分流器的欧姆损耗与前端固定失调，忽略增益误差和温漂。',
+   preset:'观察小电流下的失调',apply:s=>Object.assign(s,{r:2,i:0.1,off:200}),
+   render:({r,i,off})=>{
+    const v=i*r,m=v+off/1000,span=6*r
+    return {plot:plot({xt:t(5),yt:t(0,span),curves:[u=>5*u*r/span,()=>m/span],dots:[[i/5,v/span,'teal']],label:'线性电流检测电压与固定失调的关系'}),
+     readings:stat('信号电压',mv(v))+stat('分流器耗散',fmt(i*v)+' mW')+stat('相对误差',fmt(off/10/v,3)+'%'),
+     note:`当前读数相当于 <b>${fmt(m/r,4)} A</b>。加大电阻能减小失调造成的相对误差，同时增加串联压降和功耗。`}
+   }
+  },
+  buck:{
+   group,title:'降压电源的输出纹波',question:'增大滤波电容，为什么不能完全消除纹波？',
+   cfg:[['c','输出电容',2,100,1,22,txt('µF')],['r','电容 ESR',0,100,1,30,txt('mΩ')],['f','开关频率',200,1000,10,500,txt('kHz')]],
+   chartTitle:'电容充放电与串联电阻压降',legends:['理想电容','计入 ESR'],x:'时间 (µs) · 两个开关周期',y:'去除直流分量 (mV)',
+   formula:'ΔV<sub>C,pp</sub> ≈ ΔI<sub>L,pp</sub> / (8fC)',
+   model:'连续导通，固定 50% 占空比，流入电容的电流为峰峰值 1 A 的对称三角波。改变频率时保持电流纹波不变，忽略 ESL 与开关尖峰。',
+   preset:'隔离电容本身的影响',apply:s=>{s.r=0},
+   render:({r,c,f})=>{
+    const ideal=1e6/(8*f*c),span=Math.ceil((ideal+r)/2)+1
+    const cap=u=>{const p=2*u%1,x=p%0.5;return (p<0.5?1:-1)*8*ideal*(x*x-0.5*x)}
+    const real=u=>cap(u)+r*(0.5-2*Math.abs((2*u%1)-0.5))
+    // On the first half period the derivative in phase p is 16*ideal*(p-1/4) + 2*r.
+    const x=Math.max(0,0.25-r/(8*ideal)),pp=2*Math.abs(real(x/2))
+    return {plot:plot({xt:t(2000/f),yt:t(-span,span),curves:[cap,real].map(fn=>u=>0.5+fn(u)/(2*span)),label:'两周期电容积分纹波和 ESR 电压之和'}),
+      readings:stat('电容峰峰值',mv(ideal))+stat('ESR 峰峰值',mv(r))+stat('合成峰峰值',mv(pp)),
+      note:`总纹波按瞬时电压相加。两项的峰值出现时刻不同，不能直接把两个峰峰值相加。只增大电容，观察橙线如何接近三角波。`}
+   }
+  }
+ }
+}
+
+;
+'use strict'
+window.makeWorkshop=({demos,thumb})=>{
+ // Course references use the same persistent IDs as the library. One lab may support several courses.
+ const tracks=[
+  ['analog','模拟电路',[
+    ['滤波器设计','rc highpass biquad damping sallen ripple order'],
+    ['运放与反馈','charging invert gbw slew gaintrade drive'],
+    ['传感与供电','tia psrr'],
+    ['采样与转换','adc track sc ktc ladder'],
+    ['频谱与性能','fft leakage enob walden']]],
+  ['digital','数字设计',[
+    ['组合逻辑与 RTL','logic dgmux dgwidth pwm ledmix'],
+    ['功能验证','dgfault dgcover'],
+    ['时序与状态','dff counter dgfsm'],
+    ['采样与传输','dgdds dgdecim dglink'],
+    ['计算与能耗','power dgreuse dgroof'],
+    ['缓存与计算架构','cacheline occupancy cpistall']]],
+  ['rf','射频电路',[
+    ['接收链与噪声','rfchain image friis rfyfactor'],
+    ['网络测量与匹配','rlc rfvna match quarter rflnet'],
+    ['变频与本振','im3 rfspur rfref rfphase rffold'],
+    ['功放与天线阵列','rfharm rfarray']]],
+  ['eda','EDA 与版图',[
+    ['网表与版图','vias drcgap fitclip'],
+    ['时序优化','timing fanout pipeline'],
+    ['互连与供电','wire irdrop stub']]],
+  ['devices','半导体器件',[
+    ['PN 结与光电','diode junction solar pixel leddrive'],
+    ['场效应管','mos moscv gm swing mismatch']]],
+  ['fab','微纳工艺',[
+    ['光刻与氧化','resist litho oxidation oxsplit'],
+    ['图形转移与量测','etch liftoff stepheight'],
+    ['掺杂与激活','diffusion activate'],
+    ['层间互连','overlay stackrc'],
+    ['先进封装与组装','tsvreveal interposer padfit bgastrain'],
+    ['工艺波动与良率','yield cdwindow bondyield']]],
+  ['materials','材料表征',[
+    ['光学与衍射','film bragg'],
+    ['扫描与电学','pixelsize afm fourprobe']]],
+  ['board','工程测试',[
+    ['示波器与链路','probe rise eye'],
+    ['接口与电源','pullup shunt buck ledheat'],
+    ['传感与采样','bridge muxsettle proximity'],
+    ['测试统计','repeat rare']]]
+ ].map(([id,title,sub],i)=>({id,title,i,sub:sub.map(([name,keys])=>({name,keys:keys.split(' ')})),keys:sub.flatMap(([,keys])=>keys.split(' '))}))
+ const ordered=tracks.flatMap(g=>g.keys)
+ if(ordered.length!==new Set(ordered).size||ordered.length!==Object.keys(demos).length||ordered.some(k=>!demos[k]))throw Error('实验分区与目录不一致')
+ const simple=new Set('ledmix leddrive proximity ledheat padfit charging invert rc highpass adc logic dff counter pwm power rlc match diode mos litho yield bragg afm probe rise pullup shunt tia ladder bridge repeat drcgap pipeline solar pixel pixelsize gaintrade drive dgmux dgwidth dgfault dgcover dgreuse rfchain rfvna rflnet resist oxsplit etch liftoff stepheight overlay'.split(' '))
+ const level=k=>simple.has(k)?'入门':'进阶'
+ const bindings={
+   tsvreveal:'tsvref001',bgastrain:'bgaref001',
+   interposer:'tsmc009 nycuc018 nvhw004 course-imec-chiplets course-intel-foveros-25d course-ucie-chiplet course-ucie-packaging course-ucie-versions',
+   cacheline:'armhw005 nvhw010 applehw001',occupancy:'nvhw002 nvhw006 applehw006',cpistall:'applehw009 armhw012 armhw011',
+   leddrive:'anos001 anos002 anos003',ledmix:'anos006 anos004 anos005',
+   proximity:'anos011 anos012 anos013',ledheat:'anos021 anos022 anos025',padfit:'anos026 anos028',
+   tia:"max007 adim027 tim019",
+   psrr:"adim044 max017 ssci06_04",
+   ladder:"adim010 tim050 max008",
+   bridge:"tim023 adim050 tim025",
+   muxsettle:"adim054 tim038 tim041",
+   eye:"max033 max039 ssed25_05",
+   repeat:"circuit10 ti024 adim026",
+   vias:"zh002 vlsi024",
+   fitclip:"max015 stan006 adim038",
+   drcgap:"eda03 eda02 vlsi017",
+   pipeline:"mit003 vlsi006 vlsi004",
+   stub:"adim032 max034 max014",
+   solar:"nano11 adim046 cn04",
+   pixel:"ssbc14 ssci12_03 stan011",
+   moscv:"nano12 mit018 ssbc03",
+   mismatch:"mit017 ssci09_03 ssci15_08",
+   pixelsize:"nano05 mit029",
+   gaintrade:"l05 ssci15_02",
+   drive:"l03 adim017 ssbc10",
+   leakage:"adim003 ti024",
+   walden:"adim001 ssed25_10 max010",
+   rare:"l04 ssci12_10 adim008",
+   dgmux:"d01 ssbc17 logic02 cn02 design01 vis07",
+   dgwidth:"cn02 d02 zh005 cn05 tim014",
+   dgfault:"d03 vlsi009 vlsi008 yt017 logic02 d01 course-hdlbits-and course-cocotb-adder",
+   dgcover:"vlsi009 d03 vlsi007 vlsi008 yt017 zh003 zh004",
+   dgfsm:"d04 cn02 design02 zh005 vlsi002 vis11 stan008",
+   dgdds:"adim030 mit006 adim002 ti011",
+   dgdecim:"adim002 mit006 ti011 adim011 ssed28_02 ssed28_08",
+   dglink:"max031 ssed25_02 tim018 max038 max032 ssci11_06",
+   dgreuse:"ssci12_07 stan019 ssed21_02 ssci15_07 ssci09_04 ssed20_01 ssed21_01 ssed29_02",
+   dgroof:"ssci05_03 ssci12_07 ssci11_06 ssed21_01 ssci15_07 mit005 stan010",
+   rfchain:"r01 adi010 ssci01_02 ssci13_04 ssci09_06 ssci01_05 max040",
+   rfvna:"r02 design10 design09 max045 adi025",
+   rflnet:"adi011 r03 max043 design06 max044 ucb006 max042",
+   rfyfactor:"max046 r04 ssci14_05 ucb005 adi010",
+   rfspur:"max047 adim029 ssci01_06 max041 max040",
+   rfref:"adim041 adim042 ti015 adi023 ssbc20 adim035",
+   rfphase:"adim007 ssed24_09 adim041 ti013 ssed25_11 ssed24_11",
+   rffold:"adim053 ti012 adim052 ssed28_06 ssci11_05 vis01",
+   rfharm:"max048 ssci11_03 ssci12_08 ssci15_06",
+   rfarray:"adi018 ssed24_04 adi019 ssed24_01 ssci12_08 ssci15_06",
+   resist:"cn08 e03 nano02 zh014 p07 p08",
+   oxsplit:"nano03 nano04 e04 nano01",
+   etch:"yt026 stan015 e04 ucb017 p01",
+   liftoff:"zh016 zh017 ucb017 e04 p04 p05 p02",
+   stepheight:"stan016 mit027 nano08 m05",
+   activate:"stan013 vis03 vis12 zh013 stan014 p09 m07",
+   overlay:"ssed23_05 ssed27_04 zh014 stan012 course-intel-foveros-3d",
+   stackrc:"stan012 ssed23_05 ssed27_04 ssci04_02 mit024",
+   cdwindow:"mit026 ucb018 mit025",
+   bondyield:"mit025 ssed23_05 ssed27_04 isscc2024-1 course-imec-chiplet-test",
+   rc:'cad3 e01 yt001 stan001 mit012 stan006 circuit09 mit007 tim005 tim037 adim025 adim043 max011 ssbc05 ssci01_02',highpass:'e01 stan001 mit012 yt001 tim002 tim007',biquad:'cad3 stan006 mit012 tim003 tim004 adim038 adim039 max012',
+   damping:'cad3 mit009 circuit04 aalto-feedback ti014 e02 ssci06_03 ssci11_04 adim035 adim038',sallen:'cad4 aalto stan006 tim001 tim037 max012',ripple:'cad4 aalto adi007 adim039 max012',order:'aalto cad4 adi007 tim037 max011 max012',
+   charging:'e01 cad5 stan001 mit007 tim005 tim035 tim038 adim031 ssbc02 ssbc14',invert:'vis10 e01 circuit05 circuit03 ucb001 yt002 ti022 mit007 l01 tim004 tim009 tim010 tim020 tim049 max003 max022 adim017 adim020 adim022 ssbc10 ssbc12 ssbc13 ssci14_04',
+   gbw:'aalto-ic e02 circuit05 ucb001 circuit04 mit009 yt002 aalto-feedback circuit03 tim022 adim018 adim019 adim025 ssbc16 ssbc18 ssci06_03 ssci11_04',slew:'ti003 ti002 aalto-ic yt002 ucb001 ssci11_04 tim005 adim020',
+   adc:'aalto-alias ucb002 cn01 ti007 ti008 ti012 yt005 mit006 mit010 aalto ucb003 adim002 adim013 adim015 adim016 tim037 max010 max011 max025 ssci12_05 ssci14_06 ssci05_02 ssed28_02 ssed28_03 ssed28_05 ssed28_08',
+   track:'cad5 mit010 yt005 ti009 adim006 adim043 max013 tim035 tim038 tim039 tim040 tim043 ssed28_03 ssed28_07',sc:'cad6 mit010 ssci08_03 adim031 ssed19_01',ktc:'cad9 ti004 ti023 mit010 ssci15_03 ssci08_03 adim004 ssed28_07',fft:'cad8 ti024 mit004 mit006 yt030 aalto-alias adim002 adim003 adim005 adim041 max025 ssci11_02',enob:'cad9 ti010 ti013 ti024 ucb002 ti008 adi024 adim001 adim003 adim006 adim007 max010 ssed25_10 ssed25_11 ssci14_06',
+   logic:'vis07 design01 d01 d04 cn02 logic02 d02 d03 yt007 design02 zh005 design03 ssbc17 ssci13_02',dff:'vis11 d04 cn02 design02 yt009 d02 mit002 stan008 course-hdlbits-clock course-hdlbits-tff course-cocotb-timing',
+   counter:'zh006 vis11 d04 cn02 design02 d02 zh005 stan008 mit016',pwm:'stan002 mit011 zh005',power:'yt010 mit001 vlsi001 stan007 yt008 vlsi004 ssci05_01 ssci06_05 ssci13_02 ssci12_07 ssci15_07 ssed29_02 ssed21_01',
+   rlc:'design09 design08 mit013 r04 e01 ssbc06 ssbc07 ssbc20 ssed24_11',match:'adi011 r02 r03 r04 ucb006 adi025 design06 design09 design10 ucb008 mit013 l02 max042 max044 max045 ssci14_05',
+   quarter:'ucb006 mit013 ucb007 r03 design06 adim032 max042 ssed24_01',image:'vis01 r01 design08 adi014 adi016 yt012 ucb005 design07 ssci01_05 ssci01_06 ssci09_06 max040 max044',
+   im3:'vis08 adi010 r01 ucb005 design08 yt030 yt012 ssci11_02 ssci09_06 ssed24_03 max040',friis:'adi010 cn06 r04 mit015 ucb005 yt013 design07 max040 max046 ssci01_05 ssci14_05 ssci09_06 ssed24_03 ssed24_12',
+   timing:'eda02 eda01 vlsi017 vis05 stan007 design04 yt016 mit001 mit002 vlsi020 max031 ssed25_01 ssed25_10',fanout:'vis05 mit001 eda01 vlsi020 vlsi001 stan007 design04 yt008 ssci13_02',
+   wire:'vlsi021 vis05 mit001 eda01 vlsi001 stan012 eda04 design05 yt016 ssbc16 max034 max038 adim032',irdrop:'vlsi022 vlsi019 design05 eda05 eda04 stan012 tim051',
+   diode:'nano10 nano09 nano11 zh010 mit017 mit018 mit022 nano04 yt021 ssbc08 ssbc14 ssbc15 tim011 max030',junction:'nano11 nano09 mit017 nano10 yt021 ssci04_03 ssci12_03',
+   mos:'aalto-mos aalto-ic nano09 mit018 stan003 circuit02 mit008 yt022 ucb014 ssci04_03 ssci04_04 ssci04_05 ssci02_01 ssbc09',gm:'l06 circuit06 mit018 stan003 circuit02 mit008 circuit01 ssci04_05 ssci08_02 ssci02_01',
+   swing:'vis09 ucb016 mit017 stan003 yt022 ssci04_04 ssed29_02',litho:'cn08 nano02 nano01 e03 fab01 e04 zh014 yt025 nano04 p07 course-asml-rayleigh',
+   oxidation:'nano03 nano01 e04 nano04 stan012',diffusion:'vis03 vis12 e04 nano01 nano04 stan014',yield:'mit025 mit026 ucb018 ssci09_03',
+   bragg:'vis04 nano06 nano05 cn07 mit029',film:'mit031 mit021 nano05 ucb020',afm:'nano08 yt028 stan017 mit028 nano05 mit029',
+   fourprobe:'stan013 ucb020 stan016 nano05',probe:'vis02 yt029 pcb01 circuit09 l02 pcb02 adim032 max034',rise:'yt029 vis02 pcb01 l02 pcb02 max033 max038 max039 ssed25_02',
+   pullup:'ti020 ti021 pcb01 stan002',shunt:'ti006 adi005 circuit10 tim027 tim028 tim029 tim030 tim031 tim039 max005',buck:'vis06 ti017 adi009 adi021 yt006 mit011 ti018 ti025 max017 max018 ssed19_01 ssed19_02 ssed22_01 ssci06_04'
+ }
+ const aliases={
+   tsvreveal:'TSV 硅通孔 通孔露出 背磨 减薄 刻蚀 3D 先进封装',bgastrain:'BGA 封装 焊点 剪切应变 热膨胀 热循环 CTE DNP',
+   interposer:'CoWoS HBM 台积电 TSMC 中介层 2.5D 先进封装 芯粒 堆栈 带宽',
+   cacheline:'CPU 缓存 Cache 访存 步长 数组 Arm',occupancy:'GPU occupancy 寄存器 线程 CUDA NVIDIA',cpistall:'CPU 流水线 CPI 分支预测 IPC Arm 苹果',
+   leddrive:'LED 欧司朗 OSRAM current',ledmix:'RGB LED 调光 混色',ledheat:'结温 热阻 热管理 LED OSRAM',
+   proximity:'接近传感器 光学 串扰 OSRAM',padfit:'贴装 吸嘴 透镜 组装',
+   tia:"TIA 光电二极管 暗电流 运放",
+   psrr:"PSRR 电源抑制 噪声 LDO",
+   ladder:"R-2R DAC DNL 微分非线性",
+   bridge:"仪表放大器 电桥 CMRR 差模",
+   muxsettle:"多路复用器 ADC 采样保持 通道切换",
+   eye:"眼图 UI SerDes 抖动",
+   repeat:"测量不确定度 标准差 复测 统计",
+   vias:"LVS 提取网表 反相器 过孔",
+   fitclip:"SPICE 运放 宏模型 建立时间",
+   drcgap:"DRC 设计规则 间距 版图",
+   pipeline:"CPU 流水线 寄存器 吞吐率",
+   stub:"反射 传输线 TDR 端接",
+   solar:"太阳能电池 光伏 MPPT IV",
+   pixel:"CMOS 图像传感器 CIS 曝光 光电二极管",
+   moscv:"MOSCAP MOS CV 电容 半导体",
+   mismatch:"阈值电压 失配 Pelgrom 工艺角",
+   pixelsize:"SEM 图像分辨率 采样 网格 台阶",
+   gaintrade:"带宽增益 GBW 比较基线",
+   drive:"输出驱动 电流 限幅 运放",
+   leakage:"FFT 栅栏效应 频谱泄漏 Hann 窗函数",
+   walden:"ADC 能效 FoM 有效位数 ENOB",
+   rare:"BER 错码 零失效 置信度",
+   dgmux:"MUX 二选一 多路选择器 数据通路 掩码 位运算 Verilog RTL",
+   dgwidth:"比较器 溢出 截断 寄存器 PWM 占空比 无符号数 Verilog RTL",
+   dgfault:"故障注入 仿真 测试平台 真值表 stuck-at 卡死 testbench RTL",
+   dgcover:"向量 覆盖率 故障模拟 固定故障 stuck-at 测试集 验证",
+   dgfsm:"FSM 有限状态机 Mealy 序列检测 重叠 复位",
+   dgdds:"DDS 数字频率合成 相位累加器 调谐字 折叠 混叠 Nyquist",
+   dgdecim:"抽取 降采样 混叠 FIR 平均滤波 数字信号处理 DSP",
+   dglink:"SerDes 采样窗口 抖动 时序 电平门限 串行接口 码间干扰",
+   dgreuse:"权重复用 缓存 存内计算 SRAM 访存 机器学习 AI 低功耗",
+   dgroof:"Roofline 屋顶线模型 算力 带宽 神经网络 MAC 矩阵乘法 吞吐率",
+   rfchain:"RF receiver blocker 阻塞 信号链 增益预算 混频器 接收灵敏度",
+   rfvna:"S参数 S11 S21 VNA 矢量网络分析仪 插入损耗 回波损耗 RLC",
+   rflnet:"L型阻抗匹配 LC 史密斯圆图 Smith Chart 电纳 电抗",
+   rfyfactor:"Y因子 Y factor NF 噪声系数 ENR 冷热噪声 噪声源",
+   rfspur:"IP2 二阶互调 2x2 杂散 半中频 混频器 下变频",
+   rfref:"PLL 本振 参考杂散 频谱仪 RBW 分辨率带宽 PFD",
+   rfphase:"相噪 本振抖动 积分 相位噪声 Phase Noise Jitter SSB",
+   rffold:"欠采样 带通采样 中频 频谱搬移 混叠 Nyquist 奈奎斯特区 ADC",
+   rfharm:"射频功放 PA 波形工程 F类 B类 漏极效率 谐波终端",
+   rfarray:"相控阵 天线阵列 阵列因子 波束偏斜 栅瓣 宽带 波束形成",
+   resist:"光刻胶 正性胶 负性胶 显影剂 掩模 曝光 阈值 photoresist",
+   oxsplit:"二氧化硅 热氧化 沉积 硅消耗 SiO2 CMOS",
+   etch:"图形转移 刻蚀 侧蚀 干法 各向同性 RIE 掩膜 etching",
+   liftoff:"金属剥离 胶底切 覆盖 阴影 蒸发沉积 lift-off liftoff undercut",
+   stepheight:"台阶仪 厚度 轮廓仪 斜率 形貌 量测 profilometer",
+   activate:"电活化 退火 杂质 掺杂 剂量 方阻 迁移率 RTA anneal",
+   overlay:"套刻 偏移 接触面积 键合对准 3D bonding",
+   stackrc:"堆叠 3D 键合寄生 垂直互连 Elmore RC 延时",
+   cdwindow:"线宽控制 工艺窗口 参数波动 正态分布 标准差 合格率 CD SPC",
+   bondyield:"已知良片 KGD 裸片 堆叠良率 3D 封装 键合 缺陷",
+  order:'butterworth chebyshev 巴特沃斯 切比雪夫',ripple:'chebyshev 巴特沃斯 切比雪夫',sallen:'sallen key 低通 有源滤波器',
+  highpass:'高通滤波器',biquad:'滤波器设计 低通',gbw:'GBW 运算放大器 频响',invert:'运算放大器 负反馈 饱和',slew:'slew rate SR 运放',
+  im3:'IM3 IIP3 OIP3 IP3',match:'反射系数 S11 VSWR',image:'mixer 下变频',friis:'Friis noise figure NF 低噪声放大器 LNA',quarter:'传输线 阻抗匹配',
+  logic:'XOR 与门 或门 异或门 门延时',timing:'STA setup hold 时钟偏斜',dff:'DFF 寄存器',power:'VDD 低功耗',irdrop:'IR drop 供电网络',
+  diode:'diode 二极管',gm:'gm MOSFET',swing:'SS 弱反型',mos:'MOSFET 晶体管',litho:'光刻机 NA',oxidation:'热氧化',diffusion:'掺杂',
+  bragg:'XRD X射线 晶面间距',afm:'AFM 形貌',enob:'ADC SNDR SINAD 有效位数',ktc:'kT/C 采样噪声',sc:'SC 低通滤波器',fft:'FFT DFT 窗函数',track:'ADC 采样保持',
+  pullup:'i2c 开漏',buck:'Buck DC DC 开关电源',shunt:'电流检测',rise:'示波器 上升时间'
+ }
+ const courseMap=new Map()
+ for(const k of ordered){
+   const section=tracks.find(g=>g.keys.includes(k))
+   const theme=section.sub.find(s=>s.keys.includes(k))
+   const d=demos[k]
+   Object.assign(d,{section,theme,ref:bindings[k].split(' ')[0]})
+   for(const id of bindings[k].split(' ')){
+     if(!courseMap.has(id))courseMap.set(id,[])
+     courseMap.get(id).push(k)
+   }
+ }
+ const appNotes=window.LIBRARY.items.filter(x=>x.noteLab)
+ const companions=window.LIBRARY.items.filter(x=>x.companion)
+ for(const x of [...appNotes,...companions])courseMap.set(x.id,[x.noteLab||x.companion])
+ const accompanies=(id,lab)=>courseMap.get(id)?.includes(lab)
+ const extraCourses=window.LIBRARY.items.filter(x=>x.companion||x.id.startsWith('course-')&&courseMap.has(x.id))
+ const labLink=k=>`<a href="#lab/${k}">${demos[k].title} →</a>`
+ const related=keys=>keys?.length?`<div class="lab-jump"><strong>站内实验</strong>${keys.map(labLink).join('')}</div>`:''
+ const jump=id=>related(courseMap.get(id)?.slice(0,3))
+ const byArea=id=>tracks.find(g=>g.id===id)
+ const areaLink=g=>'#lab/group/'+g.id
+ function topic(id){
+   const g=byArea(id)
+   return `<a class="bench-topic" href="${areaLink(g)}">${g.keys.length} 个互动实验 →</a>`
+ }
+ function card(k){
+   const d=demos[k]
+   return `<a class="bench-card g${d.section.i%4}" href="#lab/${k}"><div><small>${d.theme.name}</small><span>${level(k)}</span></div>${thumb(k)}<h3>${d.title}</h3><p>${d.question}</p></a>`
+ }
+ const norm=s=>s.toLowerCase().replace(/[\s–_·/²-]/g,'')
+ function search(q,g,stage=''){
+   const terms=q.trim().split(/\s+/).map(norm).filter(Boolean)
+   return (g?.keys||ordered).filter(k=>{
+     const d=demos[k]
+     const text=norm([d.section.title,d.theme.name,d.title,d.question,d.chartTitle,aliases[k]||'',d.cfg.map(c=>c[1]).join(' ')].join(' '))
+     return (!stage||stage===level(k))&&terms.every(t=>text.includes(t))
+   })
+ }
+ const practiceQuery=/综合实践|芯片设计实践|反相器设计|实践项目/
+ function resultsFor(q,area){
+   if(!q.trim())return ''
+   if(practiceQuery.test(q))return window.practiceBanner()
+   const group=tracks.find(g=>g.title===area)
+   const matching=search(q,group)
+   if(/从一片硅|芯片制造|制造流程|芯片生产|流片流程|芯片全流程/.test(q))return window.openLabChip.banner()
+   if(!matching.length)return ''
+   return related(matching.slice(0,3))
+ }
+ const sample={analog:['invert','sc','adc'],digital:['dgmux','dgfsm','ledmix'],rf:['rfvna','rfphase','rfarray'],eda:['timing','wire','irdrop'],devices:['diode','mos','swing'],fab:['resist','etch','interposer'],materials:['bragg','afm','fourprobe'],board:['eye','proximity','buck']}
+ function gallery(group,E){
+   const legacy={'滤波器设计':'analog','采样与转换':'analog','模拟与器件':'analog','数字与射频':'digital'}
+   const g=byArea(group)||byArea(Object.hasOwn(legacy,group)?legacy[group]:'')
+   const current=tracks.find(t=>t.title===group)||g
+   const links=tracks.map(t=>`<a href="${areaLink(t)}" ${current===t?'aria-current="page"':''}>${t.title}<span>${t.keys.length}</span></a>`).join('')
+   const key=current?current.id:''
+   return `<section class="workshop" data-section="${key}"><div class="bench-title"><h1>互动实验</h1>
+   <div class="lab-filters"><input type="search" aria-label="搜索互动实验" placeholder="搜索实验，例如 FFT、光刻、运放" id="lab-query" maxlength="60">
+   <select aria-label="实验难度" id="lab-level"><option value="">全部难度</option><option>入门</option><option>进阶</option></select></div></div>
+   ${!current||current.id==='fab'?window.openLabChip.banner():''}
+   ${!current?window.practiceBanner():''}
+   <div class="shelf"><aside class="bench-tabs" aria-label="按专业浏览"><a href="#lab" ${current?'':'aria-current="page"'}>全部方向<span>${ordered.length}</span></a>${links}</aside>
+   <div class="lab-results">${listing(current,'','')}</div></div></section>`
+ }
+ function listing(g,q,stage){
+   if(practiceQuery.test(q))return '<a class="cf-study" href="#practice">综合实践 · 反相器设计 →</a>'
+   const visible=search(q,g,stage)
+   if(/从一片硅|芯片制造|制造流程|芯片生产|流片流程|芯片全流程/.test(q))return '<a class="cf-study" href="#chip">从一片硅到一颗芯片 · 全流程动画 →</a>'
+   if(!visible.length)return `<div class="panel empty"><h3>当前条件下没有实验</h3><p>可以换个关键词或选择其他方向。</p><button class="txt" id="lab-clear">清除筛选</button></div>`
+   const filtered=q.trim()||stage
+   return (filtered?`<div class="match-stat" role="status">找到 ${visible.length} 个实验 <button class="txt" id="lab-clear">清除筛选</button></div>`:'')+
+     (g?g.sub:tracks).map(block=>{
+       let picked=block.keys.filter(k=>visible.includes(k))
+       if(!picked.length)return ''
+       const more=!g&&!filtered&&picked.length>3
+       const extra=more?`<a href="${areaLink(block)}">查看全部 ${picked.length} 个 →</a>`:
+         g&&block.name==='滤波器设计'?'<a href="#read/aalto">Kim 老师的配套课程 →</a>':''
+       return `<section class="lab-unit"><div class="unit-head"><h2>${g?block.name:block.title}</h2>${extra}</div>
+        <div class="bench-grid">${(more?sample[block.id]:picked).map(card).join('')}</div></section>`
+     }).join('')
+ }
+ function bind(){
+   const w=document.querySelector('.workshop')
+   if(!w)return
+   const target=w.querySelector('.lab-results'),box=w.querySelector('#lab-query'),stage=w.querySelector('#lab-level')
+   const refresh=()=>{
+    target.innerHTML=listing(byArea(w.dataset.section),box.value,stage.value)
+    w.querySelectorAll('.cf-banner,.pr-banner').forEach(el=>{el.hidden=Boolean(box.value.trim()||stage.value)})
+   }
+   box.oninput=e=>{if(!e.isComposing)refresh()}
+   box.oncompositionend=refresh
+   stage.onchange=refresh
+   w.addEventListener('click',e=>{if(e.target.id==='lab-clear'){stage.value=box.value='';refresh();box.focus()}})
+ }
+ function page(id,group,index,E){
+   if(!ordered.includes(id))return gallery(group,E)
+   const d=demos[id],g=d.section,reading=index.get(d.ref),i=g.keys.indexOf(id)
+   const relatedNotes=appNotes.filter(x=>x.noteLab===id)
+   const references=relatedNotes.length?`<section class="bench-notes panel"><h2>配套应用笔记</h2>${relatedNotes.map(x=>
+    `<a href="#read/${x.id}/lab/${id}"><b>${E(x.title)}</b><span>${E(x.by.split(' · ')[0])} · ${x.lang} · ${x.ext}</span></a>`).join('')}</section>`:''
+   const courses=extraCourses.filter(x=>accompanies(x.id,id)&&x.id!==reading.id)
+   const relatedCourses=courses.length?`<section class="bench-notes bench-courses panel"><h2>配套课程与技术资料</h2>${courses.map(x=>
+    `<a href="#read/${x.id}/lab/${id}"><b>${E(x.title)}</b><span>${E(x.by.split(' · ')[0])} · ${x.lang}${x.requiresYT?' · 视频可能需 VPN':''}</span></a>`).join('')}</section>`:''
+   const next=i+1<g.keys.length?`<a href="#lab/${g.keys[i+1]}">下一个实验 · ${demos[g.keys[i+1]].title} →</a>`:`<a href="${areaLink(g)}">返回${g.title}实验 →</a>`
+   return `<section class="bench-detail"><div class="crumb"><a href="#lab">互动实验</a><i>/</i><a href="${areaLink(g)}">${g.title}</a><i>/</i>${d.theme.name}</div>
+    <div class="bench-title"><h1>${d.title}</h1><select id="lab-switch" aria-label="切换实验"><option disabled selected value="">切换实验</option>${tracks.map(t=>`<optgroup label="${t.title}">${t.keys.map(k=>`<option value="${k}">${demos[k].title}</option>`).join('')}</optgroup>`).join('')}</select></div>
+    <p class="lead">${d.question}</p><div id="demo"></div><div class="bench-end"><a href="#read/${reading.id}${accompanies(reading.id,id)?'/lab/'+id:''}">配套学习 · ${E(reading.title)} →</a>${next}</div>${references}${relatedCourses}</section>`
+ }
+ return {page,related,jump,topic,bind,resultsFor,accompanies,count:ordered.length}
+}
+
+;
+'use strict'
 window.makeDigitalPlus=({hz,fmt,stat,plot})=>{
   const group='数字设计'
   const unit=u=>x=>fmt(x,3)+' '+u
@@ -1245,7 +2894,7 @@ window.scenePackaging=({scene,fmt,seq,rect,dot,label,line,blue,teal,ink,muted,wh
 'use strict'
 // SVG drawings share the active lab parameters. The playback cursor is a normalized
 // phase (or a process fraction), never a wall-clock frequency for an actual chip.
-window.makeScenes=({fmt,hz})=>{
+window.makeScenes=({fmt,hz,adcSample})=>{
  const blue='#195bd0',ink='#193556',teal='#008577',orange='#c45319',muted='#54708c',soft='#e6effe',mint='#d8f3ec',sand='#ffead4',grey='#e3ebf3',white='#ffffff',violet='#7457c2'
  const pi=Math.PI,sin=t=>Math.sin(2*pi*t),cos=t=>Math.cos(2*pi*t)
  const clamp=(n,lo=0,hi=1)=>Math.max(lo,Math.min(n,hi))
@@ -1271,7 +2920,7 @@ window.makeScenes=({fmt,hz})=>{
  const scene=(ids,title,render,time='播放进度',seconds=6.4)=>{
   for(const id of ids.split(' '))frames[id]={title,time,seconds,draw:(state,t)=>render(state,t,id)}
  }
- const kit={scene,fmt,hz,blue,ink,teal,orange,muted,soft,mint,sand,grey,white,violet,pi,sin,cos,clamp,seq,line,rect,dot,label,box,arrow,flow,place,ground,resistor,cap,sw,op,gauge}
+ const kit={scene,fmt,hz,adcSample,blue,ink,teal,orange,muted,soft,mint,sand,grey,white,violet,pi,sin,cos,clamp,seq,line,rect,dot,label,box,arrow,flow,place,ground,resistor,cap,sw,op,gauge}
  for(const make of [window.sceneCircuits,window.sceneMaterials,window.sceneLogic,window.sceneRadio,window.sceneDevices,window.sceneLayout,window.sceneAnalog,window.sceneTest,window.sceneOptics,window.sceneComputer,window.scenePackaging])make(kit)
  function svg(id,s,t,mini=false){
    const f=frames[id], [drawing,hint]=f.draw(s,t)
@@ -1408,16 +3057,30 @@ window.sceneCircuits=({scene,fmt,hz,blue,ink,teal,orange,muted,soft,mint,sand,gr
     box(25,186,151,42,'Q = '+fmt(q,3),q>1?sand:mint,q>1?orange:teal),
     '上方电容把输出接回两个电阻的中点。增大 C₁ / C₂ 会提高 Q，理想跟随器不改变直流增益。']
  },'')
- scene('rlc rfvna','谐振回路',(s,t,id)=>{
-   const vna=id==='rfvna',l=vna?1:s.l,c=vna?1e6/(4*pi*pi*s.f0*s.f0):s.c
-   const current=sin(t),r=s.r
+ scene('rlc','串联测量回路',({r,l,c},t)=>{
+   const f0=1e6/(2*pi*Math.sqrt(l*c*.001)),v=sin(t),i=1000*v/r
+   const meter='V<tspan dy="5" font-size="14">R</tspan>'
+   const loop='M65 107V74H125M221 74H262M342 74H395V94M395 178V200H65V163'
+   return [line(loop)+ground(225,200)+dot(65,135,28,white,blue)+
+    line('M46 135Q55.5 111 65 135T84 135',blue,3)+label(47,99,'+',blue,17)+label(47,182,'−',blue,17)+
+    line('M125 74'+('a12 15 0 0 1 24 0').repeat(4))+cap(262,74,80,0)+resistor(395,94,84,90)+
+    dot(395,84,4,teal)+dot(395,190,4,teal)+line('M395 84H465V114M465 160V190H395',teal,2.4)+
+    dot(465,137,23,white,teal)+label(465,143,meter,teal,20)+label(486,108,'+',teal)+label(486,176,'−',teal)+
+    label(64,39,'输入 1 V 峰值',blue,17)+label(173,39,l+' µH')+label(302,39,c+' nF')+label(395,39,r+' Ω')+
+    label(227,113,'谐振  '+hz(f0),blue,18)+label(227,146,'电阻两端  '+value(v,'V',3),teal,19)+
+    (Math.abs(v)>.001?arrow(v>0?278:176,174,v>0?176:278,174,orange,3):'')+
+    label(360,235,'电流  '+value(i,'mA',2),orange,18),
+    '在谐振频率慢放一周期，顺时针电流取正。电感和电容的电压相互抵消，电阻两端电压等于输入电压。']
+ },'信号相位')
+ scene('rfvna','谐振回路',({r,f,f0},t)=>{
+   const c=1e6/(4*pi*pi*f0*f0),current=sin(t)
    return [terminal(30,124)+terminal(490,124)+line('M35 124H72M164 124H203M299 124H341M421 124H485')+
     resistor(72,124,92)+line('M203 124'+('a12 15 0 0 1 24 0').repeat(4))+cap(341,124,80,0)+
-    label(118,84,r+' Ω')+label(251,84,l+' µH')+label(382,84,fmt(c,2)+(vna?' pF':' nF'))+
-    label(27,160,vna?'端口 1':'输入',blue,17,'start')+label(494,160,vna?'端口 2':'输出',teal,17,'end')+
-    label(260,35,'串联谐振  '+(vna?s.f0+' MHz':hz(1e6/(2*pi*Math.sqrt(l*s.c*.001)))),blue,20)+
+    label(118,84,r+' Ω')+label(251,84,'1 µH')+label(382,84,fmt(c,2)+' pF')+
+    label(27,160,'端口 1',blue,17,'start')+label(494,160,'端口 2',teal,17,'end')+
+    label(260,35,'串联谐振  '+f0+' MHz',blue,20)+
     arrow(260-86*current,194,260+86*current,194,teal,3)+label(260,230,'交流电流方向',muted,17),
-    vna?'两端口均以 50 Ω 为参考。改变谐振频率时按 1 µH 反算电容，当前测量频率 '+s.f+' MHz。':'按谐振点慢放一周期，箭头只表示交流方向。谐振时电感与电容的电抗互相抵消。']
+    '两端口均以 50 Ω 为参考。改变谐振频率时按 1 µH 反算电容，当前测量频率 '+f+' MHz。']
  },'信号相位')
  scene('probe pullup','节点负载',(s,t,id)=>{
    const pull=id==='pullup',c=pull?s.c:s.c+s.p,tau=s.r*c,volt=pull?s.v:1
@@ -2367,7 +4030,7 @@ window.sceneLayout=({scene,fmt,blue,ink,teal,orange,muted,soft,mint,sand,grey,wh
 
 ;
 'use strict'
-window.sceneAnalog=({scene,fmt,hz,blue,ink,teal,orange,muted,soft,mint,sand,grey,white,violet,pi,sin,cos,clamp,seq,line,rect,dot,label,box,arrow,flow,place,ground,resistor,cap,sw,op,gauge})=>{
+window.sceneAnalog=({scene,fmt,hz,adcSample,blue,ink,teal,orange,muted,soft,mint,sand,grey,white,violet,pi,sin,cos,clamp,seq,line,rect,dot,label,box,arrow,flow,place,ground,resistor,cap,sw,op,gauge})=>{
  const val=(x,y,n,c=ink)=>label(x,y,n,c,18)
  const dash='stroke-dasharray="5 6"'
  const curve=(n,p,c,w=3)=>line(seq(n+1,i=>(i?'L':'M')+p(i/n).map(x=>fmt(x,2)).join(' ')),c,w)
@@ -2452,8 +4115,8 @@ window.sceneAnalog=({scene,fmt,hz,blue,ink,teal,orange,muted,soft,mint,sand,grey
   return [draw,'反馈系数 β 取闭环增益的倒数。'+(a===b?'增益相同，带宽比等于增益带宽积之比。':'先把两路增益调成相同，再比较带宽条。')]
  },'')
  scene('adc','采样保持与输出码',({n,fin,fs},t)=>{
-  const k=Math.min(7,Math.floor(t*8)),v=1.65+1.4*sin(k*fin/fs+1/12),step=3.3/2**n
-  const code=Math.floor(v/step),hold=(code+.5)*step,bits=code.toString(2).padStart(n,'0')
+  const k=Math.min(7,Math.floor(t*8)),{v,code,hold}=adcSample({n,fin,fs},k)
+  const bits=code.toString(2).padStart(n,'0')
   const draw=val(86,28,hz(fin),blue)+val(259,28,'采样序号 '+k)+val(430,28,fmt(fs/1e3)+' kS/s',teal)+
    line('M31 78H100M151 78H244M354 78H486')+sw(100,78,51,8*t-k<.18)+
    cap(193,78,52)+dot(193,78)+ground(193,130)+box(244,55,110,46,n+' 位 ADC')+
@@ -2542,7 +4205,8 @@ window.drawChipDesign=(kit,s,t,m)=>{
   const {rect,line,dot,label,seq}=kit
   const ink='#163457',blue='#185bc8',teal='#008777',orange='#c45319',muted='#54708c'
   const paper='#fff',metal='#a6bed8',off='#7188a1',poly='#ffd1a7'
-  const high=Number(s.vin)===0, live=high?teal:blue, p=high?teal:off, n=high?off:blue
+  const high=Number(s.vin)===0,show=!s.predict,live=show?(high?teal:blue):off
+  const p=show&&high?teal:off,n=show&&!high?blue:off
   const number=x=>String(+Number(x).toFixed(2))
   const um=x=>number(x)+' μm'
   const phase=(a,b)=>Math.max(0,Math.min(1,(t-a)/(b-a)))
@@ -2560,24 +4224,24 @@ window.drawChipDesign=(kit,s,t,m)=>{
   // Logic-style MOS symbols: a separated gate plate and channel, with a bubble on PMOS.
   const mos=(y,upper,on,c)=>{
     const y0=y-30,y1=y+30
-    return line('M181 '+y0+'H148V'+y1+'H181',c,on?6:3)+
-      line('M148 '+(y0-6)+'V'+(y1+6),c,on?6:3)+
+    return line('M181 '+y0+'H148V'+y1+'H181',c,show&&on?6:3)+
+      line('M148 '+(y0-6)+'V'+(y1+6),c,show&&on?6:3)+
       line('M131 '+(y0+1)+'V'+(y1-1),orange,4)+
       (upper?dot(123,y,8,paper,orange):'')+
-      tag(265,y+(upper?-6:19),upper?'PMOS':'NMOS',c,23)+tag(265,y+(upper?20:45),on?'导通':'截止',c,21)+
+      tag(265,y+(upper?-6:19),upper?'PMOS':'NMOS',c,23)+tag(265,y+(upper?20:45),show?(on?'导通':'截止'):'待判断',c,21)+
       tag(200,y0-4,upper?'S':'D',muted,18)+tag(200,y1+12,upper?'D':'S',muted,18)
   }
   const route=high?'M181 44V83H148V143H181V201H290V242':
     'M290 242V201H181V258H148V318H181V360'
   let diagram=tag(181,26,'VDD  '+number(s.vdd)+' V',ink,22)+
-    line('M151 42H211',ink,4)+line('M181 42V83M181 143V201',p,high?6:3)+
-    line('M181 201V258M181 318V360',n,high?3:6)+
+    line('M151 42H211',ink,4)+line('M181 42V83M181 143V201',p,show&&high?6:3)+
+    line('M181 201V258M181 318V360',n,show&&!high?6:3)+
     line('M154 360H208M163 368H199M172 376H190',ink,3.4)+tag(181,402,'GND',ink,21)+
     line('M115 113H82V288H131M68 201H82',orange,3.8)+dot(82,201,5,orange)+
     tag(37,209,'A = '+(high?'0':'1'),orange,22)+
     mos(113,true,high,p)+mos(288,false,!high,n)+
     line('M181 201H290V242',live,6)+dot(181,201,6,live)+
-    tag(260,186,'Y = '+(high?'1':'0'),live,25)+
+    tag(260,186,'Y = '+(show?(high?'1':'0'):'?'),live,25)+
     line('M267 242H313',live,4)+line('M267 253H313M290 253V266M275 266H305M282 273H298M287 280H293',ink,3)+
     tag(241,253,'C<tspan dy="5" font-size="18">L</tspan>',ink,21)+pathPulse(route)
   // Two distinct active regions, joined electrically only by metal. The common poly
@@ -2608,7 +4272,7 @@ window.drawChipDesign=(kit,s,t,m)=>{
     wiring('M641 '+(pg-reach)+'V298M641 220H726')+
     wiring('M408 220H557')+rails+tag(384,228,'A',orange,24)+tag(754,228,'Y',live,24)
   const layoutPath=high?'M473 25V120H641V220H726':'M726 220H641V298H473V364'
-  const onPath=fade(phase(.48,.62),line(layoutPath,live,8)+pathPulse(layoutPath))
+  const onPath=fade(show?phase(.48,.62):0,line(layoutPath,live,8)+pathPulse(layoutPath))
   const contacts=taps(source,pg,count)+taps(drain,pg,count)+contact(source,ng)+
     contact(drain,ng)+contact(gate,220)
   const layout=well+active(pg,wp,true)+active(ng,wn,false)+fade(gateAlpha,gateShape+lengthMark)+
@@ -2792,7 +4456,9 @@ window.drawChipPackage=(kit,s,t,m)=>{
    }
    const yieldRatio=Math.exp(-s.defects*s.die*s.die/100),good=Math.round(n*yieldRatio)
    const mask=s.len-(s.dose-100)*.003,undercut=s.poly/1000*(1+s.over/100)*s.side
-   const gate=mask-2*undercut,leff=gate-.002*s.diff
+   // Inputs are discrete. The finest product step is 10⁻⁷ μm. Keep exact
+   // boundary values such as 0.2000000 on the valid side of the model.
+   const gate=mask-2*undercut,leff=Number((gate-.002*s.diff).toFixed(7))
    const junction=.0025*s.energy+.001*s.diff
    const cox=34.53/s.tox
    const viaR=.056*s.ild/(Math.PI*(s.hole/2)**2)
@@ -3010,10 +4676,7 @@ window.drawChipPackage=(kit,s,t,m)=>{
    return s
  }
  let state=load(),dispose=()=>{}
- const mark='<svg class="cf-mark" viewBox="0 0 124 78" aria-hidden="true"><g transform="translate(6 3)"><circle cx="36" cy="36" r="34" fill="#1250b8" stroke="#9be0ff" stroke-width="2"/><path d="M7 18H65M3 30H69M3 42H69M7 54H65M18 7V65M30 3V69M42 3V69M54 7V65" stroke="#84d4ff" fill="none"/><path d="M30 30h12v12H30Z" fill="#94f0d7"/><path d="M55 46L86 29 116 46 86 63Z" fill="#81c6fa"/><path d="M55 54L86 71 116 54M55 48L86 65 116 48" stroke="#8feddf" stroke-width="3" fill="none"/><path d="M60 33L86 19 112 33 86 47Z" fill="#effaff"/><path d="M70 33L86 24 102 33 86 42Z" fill="#268fbd"/></g></svg>'
- function banner(){
-   return '<a class="cf-banner" href="#chip">'+mark+'<span><b>从一片硅到一颗芯片</b><small>12 步交互动画 · 设计、制造、封装与测试</small></span><strong>开始探索 →</strong></a>'
- }
+ const banner=()=>window.chipBanner()
  function page(){
    return `<section class="cf">
     <div class="crumb"><a href="#lab">互动实验</a><i>/</i>全流程演示</div>
@@ -3035,7 +4698,7 @@ window.drawChipPackage=(kit,s,t,m)=>{
      </aside>
     </div>
     <div class="cf-result"><div><b>设计与测试</b><span id="cf-cause"></span></div><button data-cf="verify">查看成品测试 →</button></div>
-    <details class="cf-info"><summary>模型假设与计算方法</summary>
+    ${window.practiceBanner()}<details class="cf-info"><summary>模型假设与计算方法</summary>
     <p>这是简化的平面硅 CMOS 反相器。先看硅片和排片，再回到流片前的设计。实际生产还会重复光刻、刻蚀、掺杂和多层互连。为便于观察，横纵比例不同，掩模、薄膜和掺杂分布均为示意。器件与布线选择不改变预留的测试芯片边框。</p>
     <p>排片按边缘预留 3 mm、切割道 0.1 mm 和居中网格计数。只统计四角都落在可用圆内的方格。缺陷模型为 Y = exp(−D₀A)，面积以 cm² 计，未包含参数失效、测试和封装损耗。</p>
     <p>光刻胶宽度沿用设计栅长，每增加一个曝光百分点，胶宽示意减少 3 nm。侧蚀量为多晶硅厚度乘以横纵速率比及过刻系数。沟道长度再扣除两侧退火扩展。结深按每 keV 对应 2.5 nm 加扩散长度估算。实际尺寸还与离子种类、设备和热过程有关。胶厚在这里仅改变图示。栅氧电容密度按 εₒₓ / tₒₓ 计算。</p>
@@ -3157,6 +4820,301 @@ window.drawChipPackage=(kit,s,t,m)=>{
 })()
 
 ;
+;(()=>{
+ 'use strict'
+ const {model,draw,defaults,spec}=window.chipProcess
+ const missions=[
+  {id:'speed',name:'01　缩短翻转时间',load:.65,budget:.64,power:250,min:.50,why:'把上拉和下拉调到接近平衡，再给供电下降留出速度余量。'},
+  {id:'energy',name:'02　降低开关功耗',load:.5,budget:.83,power:100,min:.50,why:'在相同频率下减小电源电压，再补偿随之增加的延迟。'},
+  {id:'drive',name:'03　驱动大负载',load:.9,budget:.89,power:325,min:.59,why:'提高负载和最小沟道要求，找到同时满足速度与尺寸的设计窗口。'}
+ ]
+ const stages=[
+  ['logic','电路设计','先预测反相器的两种输出','把两个栅极接到 A，两个漏极接到 Y。分别预测 A 为 0 和 1 时的 Y，再对照导通路径。','logic','逻辑门'],
+  ['sim','瞬态仿真','让上升沿和下降沿都赶上时限','调节 PMOS 和 NMOS 的宽度比。找出较慢的边沿，观察改变供电与栅长的代价。','fanout','负载与延迟'],
+  ['layout','版图互连','给输出金属线留够宽度','输出线长 200 μm。检查最小线宽，并把线阻压到 10 Ω 以内。加厚和加宽都能降低线阻。','wire','连线延迟'],
+  ['process','工艺窗口','检查光刻与侧蚀后的沟道','切换三个截面观察尺寸变化。工艺存在波动，设计必须给最短的沟道也留足余量。','etch','刻蚀截面'],
+  ['bond','封装','估算一根输出金线的电阻','用线长和线径选择键合方案，把单根金线电阻控制在 120 mΩ 以内。','bgastrain','焊点热失配'],
+  ['test','成品测试','换一组条件，再测一次','比较标称值、短沟道和低压长沟道三种条件。检查两个输出边沿，发现问题就回到相应环节。','power','开关功耗']
+ ]
+ const keys=[[],['ratio','vdd','len'],['width','thick'],['len','dose','side','diff'],['wire','dia'],[]]
+ const ranges={vdd:[1.8,2.7,.1],len:[.65,.95,.05],width:[.3,1.6,.1],dose:[90,110,1],diff:[20,55,5],side:[.05,.2,.01]}
+ const edited=[...new Set(keys.flat())]
+ const limits=k=>ranges[k]||spec[k].slice(1,4)
+ const storage='openlab.design.1.'
+ const fmt=(n,d=3)=>String(+n.toFixed(d)),ns=n=>fmt(n)+' ns'
+ const start=m=>({...defaults(),vdd:2.5,len:.8,ratio:1,width:.4,thick:.5,dose:100,side:.15,diff:35,wire:3.5,dia:20,load:m.load,budget:m.budget})
+ const values=(m,s)=>{
+   const nominal=model(s)
+   const short=model({...s,dose:s.dose+8,diff:s.diff+5})
+   const slow=model({...s,dose:s.dose-8,diff:s.diff-5,vdd:s.vdd*.94})
+   const power=.5*nominal.cap*s.vdd*s.vdd*100
+   return {nominal,short,slow,power,variants:[nominal,short,slow]}
+ }
+ function evaluate(m,state){
+   const {s,answer}=state
+   const x=values(m,s),{power,nominal:n,short,slow}=x
+   const checks=[
+    [answer[0]===1&&answer[1]===0,'A 为 0 时 PMOS 上拉，A 为 1 时 NMOS 下拉。',answer.includes(null)?'请先对两个输入各选一次输出。':'反相器会把高电平变成低电平，把低电平变成高电平。'],
+    [n.ok&&power<=m.power,'两个边沿与标称功耗均达标。',power>m.power?'开关功耗超出预算。降低 VDD，再检查速度。':n.rise>n.fall*1.01?'上升沿较慢。增大 PMOS 宽度比可以加快上拉。':'尝试缩短栅长或提高供电，再核对工艺与功耗。'],
+    [s.width>=.6&&n.traceR<=10,'线宽和线阻均通过。',s.width<.6?'金属线宽不足 0.6 μm。':'满足了线宽规则，线阻还需降低。'],
+    [short.leff>=m.min,'短沟道条件仍满足最小尺寸。','试着减小侧蚀或退火扩展，也可增加栅长，再复核速度。'],
+    [n.wireR<=.12,'单根输出金线的直流电阻达标。','电阻正比于线长，反比于线径的平方。试着加粗或缩短金线。']
+   ]
+   const fail=checks.findIndex(a=>!a[0])
+   checks.push([fail<0&&x.variants.every(v=>v.ok),'通过三组条件，两个边沿均满足时限。',fail>=0?'请先处理「'+stages[fail][1]+'」中的问题。':'标称速度达标，低压长沟道下仍超时。缩短栅长或调整宽度比，同时留意最小沟道。'])
+   return {...x,checks,pass:checks[5][0],gap:m.budget-slow.worst}
+ }
+ const cache=new Map()
+ function restore(m){
+   if(cache.has(m.id))return cache.get(m.id)
+   const state={s:start(m),answer:[null,null],seen:[],record:null,step:0,tested:false}
+   function valid(source){
+    if(!source)return null
+    const base=start(m)
+    for(const k of edited){
+     const n=source[k],[min,max,step]=limits(k),index=(n-min)/step
+     if(!Number.isFinite(n)||n<min||n>max||Math.abs(index-Math.round(index))>.00001)return null
+     base[k]=n
+    }
+    return base
+   }
+   try{
+    const old=JSON.parse(localStorage.getItem(storage+m.id))
+    if(old&&valid(old.s)){
+     state.s=valid(old.s)
+     state.record=valid(old.record)
+     state.step=Number.isInteger(old.step)&&stages[old.step]?old.step:0
+     state.seen=stages.map((_,j)=>old.seen?.[j]===true)
+     state.answer=[0,1].map(k=>[0,1].includes(old.answer?.[k])?old.answer[k]:null)
+     state.tested=old.tested===true
+    }
+   }catch{}
+   cache.set(m.id,state)
+   return state
+ }
+ function wave(m,data){
+  const n=data.nominal,end=Math.max(m.budget*1.5,n.worst*2.35)
+  const X=t=>95+640*t/end
+  const path=rise=>Array.from({length:161},(_,i)=>{
+   const time=i/160*end,z=Math.exp(-Math.LN2*time/(rise?n.rise:n.fall))
+   return (i?'L':'M')+fmt(X(time),1)+' '+fmt(72+(rise?z:1-z)*232,1)
+  }).join(' ')
+  return `<g font-size="21" fill="#435e7b">
+    <g stroke="#d7e3f3" stroke-width="1.5">${[72,130,188,246,304].map(y=>`<path d="M95 ${y}H735"/>`).join('')}</g>
+    <path d="M95 58V304H748" stroke="#7186a1" stroke-width="2.5" fill="none"/>
+    <text x="78" y="80" text-anchor="end">VDD</text><text x="80" y="195" text-anchor="end">50%</text><text x="78" y="311" text-anchor="end">0</text>
+    <path d="M95 188H735" stroke="#778ca6" stroke-dasharray="7 6" stroke-width="2"/>
+    <path d="M${X(m.budget)} 58V310" stroke="#c45718" stroke-width="3" stroke-dasharray="7 6"/>
+    <text x="${X(m.budget)}" y="38" text-anchor="middle" fill="#b7470d">时限 ${m.budget} ns</text>
+    ${[true,false].map(r=>`<g stroke="${r?'#1662cf':'#048170'}" stroke-width="5" fill="none"><path d="${path(r)}"/><circle cx="${X(r?n.rise:n.fall)}" cy="188" r="6" fill="white"/></g>`).join('')}
+    <text x="95" y="334">0</text><text x="735" y="334" text-anchor="end">${ns(end)}</text>
+    <text x="190" y="385" text-anchor="middle" fill="#1662cf">↗ 上升 ${ns(n.rise)}</text>
+    <text x="570" y="385" text-anchor="middle" fill="#048170">↘ 下降 ${ns(n.fall)}</text></g>`
+ }
+ function diagram(m,state,x,i,frame,vin){
+  const s={...state.s,vin},n=x.nominal
+  if(i===0)return draw(1,{...s,predict:state.answer[vin]===null},1,n)
+  if(i===1)return wave(m,x)
+  if(i===5){
+    const j=frame===2?2:frame===1?1:0
+    return draw(11,s,1,x.variants[j])
+  }
+  return draw(i===2?8:i===3?4+frame:10,s,1,n)
+ }
+ const titles=['标称','短沟道','低压长沟道']
+ function table(m,x){
+   return `<div class="pr-scroll"><table><thead><tr><th>测试条件</th><th>沟道 μm</th><th>上升 ns</th><th>下降 ns</th><th>余量 ns</th></tr></thead><tbody>${x.variants.map((v,j)=>`<tr><th>${titles[j]}</th><td class="${v.leff<m.min?'pr-warn':''}">${fmt(v.leff,4)}</td><td>${fmt(v.rise)}</td><td>${fmt(v.fall)}</td><td class="${v.ok?'':'pr-warn'}">${fmt(m.budget-v.worst,4)}</td></tr>`).join('')}</tbody></table></div>`
+ }
+ function report(m,state,x){
+  const a=state.s,b=state.record||start(m),v=values(m,b)
+  return ['FICS OpenLab · 芯片设计综合实践',m.name,'CMOS 反相器 · 教学模型，非实际工艺或签核数据',
+   '负载 '+m.load+' pF，双边沿时限 '+m.budget+' ns，标称功耗上限 '+m.power+' μW，最小有效沟道 '+m.min+' μm',
+   'A = 0 与 A = 1 时的预测输出依次为 '+state.answer.map(y=>y??'未作答').join('、'),
+   '',(state.record?'已记录方案':'初始方案')+' → 当前方案',
+   ...edited.map(k=>spec[k][0]+'　'+b[k]+' → '+a[k]+' '+spec[k][5]),
+   '标称开关功耗　'+fmt(v.power,2)+' → '+fmt(x.power,2)+' μW',
+   '最慢边沿　'+fmt(v.slow.worst)+' → '+fmt(x.slow.worst)+' ns',
+   '输出线阻　'+fmt(x.nominal.traceR)+' Ω，金线电阻　'+fmt(x.nominal.wireR*1000,1)+' mΩ',
+   '',...x.variants.map((q,j)=>titles[j]+'　沟道 '+fmt(q.leff,4)+' μm，上升 '+ns(q.rise)+'，下降 '+ns(q.fall)+'，时序余量 '+fmt(m.budget-q.worst,4)+' ns'),
+   '',...x.checks.map(([pass,yes,no],j)=>stages[j][1]+'　'+(pass?'达标　'+yes:'待调整　'+no)),
+   '综合结果　'+(state.tested?(x.pass&&stages.every((_,j)=>state.seen[j])?'全部完成':x.pass?'指标通过，部分阶段未查看':'请调整后复测'):'未运行最终测试'),
+   '假设　f = 100 MHz，活动因子 0.5。短沟道为曝光 +8 个百分点、扩散 +5 nm。低压长沟道为曝光 −8 个百分点、扩散 −5 nm、供电降低 6%。',
+   '复盘　哪项修改带来的时序改善最大？代价是什么？',''].join('\r\n')
+ }
+ let config
+ function page(id,part){
+  let last
+  try{last=localStorage.getItem(storage+'recent')}catch{}
+  const m=missions.find(x=>x.id===(id||last))||missions[0]
+  const state=restore(m),j=stages.findIndex(x=>x[0]===part)
+  config={m,state,i:j<0?state.step:j}
+  return `<section class="pr">
+   <div class="crumb"><a href="#paths">学习路线</a><i>/</i>综合实践</div>
+   <div class="pr-top"><h1>芯片设计综合实践</h1>
+   <select aria-label="选择设计任务" id="pr-mission">${missions.map(o=>`<option value="${o.id}" ${o===m?'selected':''}>${o.name}</option>`).join('')}</select></div>
+   <p class="lead">设计一颗 CMOS 反相器。${m.why}</p>
+   <div class="pr-spec"><span>设计要求</span><span>负载 <b>${m.load} pF</b></span><span>延迟 ≤ <b>${m.budget} ns</b></span><span>功耗 ≤ <b>${m.power} μW</b></span><span>沟道 ≥ <b>${m.min} μm</b></span></div>
+   <div class="pr-steps" aria-label="设计步骤">${stages.map(([id,name],i)=>`<button data-step="${i}"><i>0${i+1}</i>${name}</button>`).join('')}</div>
+   <div class="pr-board">
+    <article>
+     <div class="pr-top"><h2 id="pr-heading"></h2><button id="pr-zoom" aria-pressed="false">放大图示</button></div>
+     <div class="pr-switches"></div>
+     <div class="pr-image"><svg viewBox="0 0 800 416" role="img"></svg></div>
+     <div class="pr-metrics"></div>
+    </article>
+    <aside><div class="pr-top"><h3>本步任务</h3><span id="pr-index"></span></div>
+     <p id="pr-guide"></p><div class="pr-inputs"></div><div class="pr-feedback" role="status"></div>
+     <div class="pr-move"><button id="pr-back">← 上一步</button><button id="pr-next" class="btn"></button></div>
+     <a id="pr-more"></a>
+    </aside>
+   </div>
+   <section class="pr-check" hidden></section>
+   <section class="pr-record">
+    <div class="pr-top"><h3 id="pr-record-title"></h3><div class="pr-actions">
+     <button id="pr-take">记录方案</button><button id="pr-restore">恢复记录</button><button id="pr-export">导出实验记录 ↓</button></div></div>
+    <div class="pr-delta"></div>
+    <div class="pr-tail"><span id="pr-status" role="status"></span><button id="pr-reset">重置本任务</button></div>
+   </section>
+   <details class="pr-info"><summary>模型、设计规则与测试方法</summary>
+   <p>使用与<a href="#chip/design">芯片全流程演示</a>相同的简化平面 CMOS 模型。仅用于教学，不代表晶圆厂的工艺规则或实际签核结果。NMOS 宽度固定为 2 μm，PMOS 宽度由宽度比确定。按理想反相逻辑、等效开关电阻和集中电容估算两种边沿到达半电源电压的时间，图中的两条曲线来自两次独立跳变。</p>
+   <p>单条输出铜线长 200 μm，最小线宽 0.6 μm，线阻上限 10 Ω。引线键合仅考虑一根输出金线的直流电阻，上限 120 mΩ。标称动态功耗按 α C VDD² f 估算，α = 0.5，f = 100 MHz，C 包含负载和寄生。忽略泄漏、封装电感和短路功耗。</p>
+   <p>短沟道条件在标称值上增加 8 个曝光百分点和 5 nm 退火扩散长度。低压长沟道条件减少 8 个曝光百分点和 5 nm 扩散长度，同时降低供电 6%。余量为要求时限减去两种边沿中较大的延迟。检查采用未四舍五入的计算值。调节参数后请重新测试。</p>
+   </details>
+  </section>`
+ }
+ function mount(){
+  const {m,state}=config
+  const root=document.querySelector('.pr'),$=s=>root.querySelector(s),all=s=>[...root.querySelectorAll(s)]
+  let i=config.i,vin=0,frame=0,volatile=false
+  const save=(msg='')=>{
+    try{
+     localStorage.setItem(storage+m.id,JSON.stringify(state))
+     localStorage.setItem(storage+'recent',m.id)
+    }catch{volatile=true}
+    $('#pr-status').textContent=(msg?msg+'　':'')+(volatile?'当前浏览器无法保存，刷新前请导出。':'进度及方案保存在当前浏览器。')
+  }
+  const metrics=(x)=>{
+    const a=state.s,n=x.nominal
+    return [
+     [['输入 A',vin],['导通',state.answer[vin]===null?'待判断':vin?'NMOS':'PMOS'],['标称供电',a.vdd+' V']],
+     [['上升延迟',ns(n.rise)],['下降延迟',ns(n.fall)],['开关功耗',fmt(x.power,2)+' μW']],
+     [['线宽',a.width+' μm'],['厚度',a.thick+' μm'],['线阻',fmt(n.traceR,2)+' Ω']],
+     [['显影胶宽',fmt(n.mask)+' μm'],['刻后栅长',fmt(n.gate,4)+' μm'],['最短沟道',fmt(x.short.leff,4)+' μm']],
+     [['金线长度',a.wire+' mm'],['金线直径',a.dia+' μm'],['单线电阻',fmt(n.wireR*1000,1)+' mΩ']],
+     [['实际供电',fmt(a.vdd*(frame===2 ? .94 : 1))+' V'],['慢边沿',ns(x.variants[frame].worst)],['时序余量',fmt(m.budget-x.variants[frame].worst,4)+' ns']]
+    ][i]
+  }
+  function update(){
+    const x=evaluate(m,state)
+    const [pass,yes,no]=x.checks[i]
+    for(const input of all('[data-field]')){
+     const k=input.dataset.field
+     input.value=state.s[k]
+     input.parentNode.querySelector('output').textContent=state.s[k]+' '+spec[k][5]
+    }
+    for(const btn of all('[data-step]')){
+     const j=Number(btn.dataset.step)
+     btn.setAttribute('aria-current',i===j?'step':'false')
+     const done=state.seen[j]&&x.checks[j][0]&&(j!==5||state.tested)
+     btn.classList.toggle('met',!!done)
+     btn.querySelector('i').textContent=done?'✓':'0'+(j+1)
+    }
+    for(const btn of all('[data-pin]'))btn.setAttribute('aria-pressed',String(+btn.dataset.pin===vin))
+    for(const btn of all('[data-frame]'))btn.setAttribute('aria-pressed',String(+btn.dataset.frame===frame))
+    for(const btn of all('[data-answer]'))btn.setAttribute('aria-pressed',String(state.answer[+btn.dataset.answer]===+btn.value))
+    $('.pr-image svg').innerHTML=diagram(m,state,x,i,frame,vin)
+    $('.pr-metrics').innerHTML=metrics(x).map(([label,n])=>`<div><span>${label}</span><b>${n}</b></div>`).join('')
+    const waiting=i===5&&!state.tested,miss=stages.findIndex((_,j)=>!state.seen[j])
+    const completed=i===5&&state.tested&&pass&&miss<0
+    const feedback=$('.pr-feedback')
+    feedback.dataset.result=waiting?'ready':pass?'pass':'fail'
+    feedback.textContent=waiting?'点击「运行测试」核对三个条件和全部设计要求。':
+      (completed?'实践完成　':pass?'达标　':'待调整　')+(pass?yes:no)+(i===5&&pass&&miss>=0?'请查看「'+stages[miss][1]+'」后完成实践。':'')
+    const result=$('.pr-check')
+    result.hidden=i!==5||!state.tested
+    if(!result.hidden){
+     result.innerHTML='<h3>三种条件下的测试记录</h3>'+table(m,x)+
+      '<div class="pr-links">'+x.checks.slice(0,5).map(([ok],j)=>`<button data-go="${j}" class="${ok?'':'pr-warn'}">${ok?'✓':'↗'} ${stages[j][1]}</button>`).join('')+'</div>'+
+      (completed?'<p>试着复盘改善最大的那一次调整。你牺牲了什么？<button class="txt" id="pr-continue">换一个设计要求 →</button></p>':'')
+    }
+    const before=state.record||start(m),v=values(m,before)
+    const changes=[['最慢边沿',v.slow.worst,x.slow.worst,'ns',4],['标称功耗',v.power,x.power,'μW',2],['最短沟道',v.short.leff,x.short.leff,'μm',4]]
+    $('#pr-record-title').textContent=state.record?'已记录方案 → 当前方案':'初始方案 → 当前方案'
+    $('#pr-restore').disabled=!state.record
+    $('.pr-delta').innerHTML=changes.map(([label,old,now,u,d])=>`<div>${label}<b>${fmt(old,d)} → ${fmt(now,d)} ${u}</b></div>`).join('')
+    $('#pr-next').textContent=i===5?state.tested?'再次测试':'运行测试':'下一步 →'
+    $('#pr-back').disabled=i===0
+  }
+  function show(step,scroll=true){
+   i=step;state.step=step;state.seen[step]=true;frame=i===3||i===5?2:0
+   const [id,title,heading,guide,lab,detail]=stages[i]
+   try{history.replaceState(history.state,'','#practice/'+m.id+'/'+id)}catch{}
+   $('#pr-heading').textContent=heading
+   $('.pr-image svg').setAttribute('aria-label',title+' · '+heading)
+   $('.pr-image').scrollLeft=0
+   $('#pr-guide').textContent=guide
+   $('#pr-index').textContent=(i+1)+' / 6'
+   $('#pr-more').href='#lab/'+lab
+   $('#pr-more').textContent='相关实验 · '+detail+' →'
+   const variants=i===3?['光刻','刻蚀','掺杂']:i===5?titles:[]
+   $('.pr-switches').innerHTML=(i===0||i===5?' <div><button data-pin="0">A = 0</button><button data-pin="1">A = 1</button></div>':'')+
+    (variants.length?'<div>'+variants.map((v,j)=>`<button data-frame="${j}">${v}</button>`).join('')+'</div>':'')
+   $('.pr-inputs').innerHTML=i===0?[0,1].map(a=>`<div class="pr-truth"><b>A = ${a}，Y = ?</b><div>${[0,1].map(y=>`<button data-answer="${a}" value="${y}" aria-label="输入 ${a} 时预测输出 ${y}">${y}</button>`).join('')}</div></div>`).join(''):
+     i===5?'<p class="pr-test-tip">蓝色是输入跳变，绿色是输出响应。切换 A，分别观察上升、下降到半电源电压的时间。</p>':
+     keys[i].map(k=>{
+      const [min,max,step]=limits(k),name=spec[k][0]
+      return `<label><span>${name}</span><output for="pr-${k}"></output><input id="pr-${k}" aria-label="${name}" type="range" min="${min}" max="${max}" step="${step}" data-field="${k}"></label>`
+     }).join('')
+   update();save()
+   if(scroll)root.querySelector('.pr-steps').scrollIntoView({block:'start'})
+  }
+  const change=()=>{state.tested=false;update();save()}
+  $('#pr-mission').onchange=e=>{location.hash='#practice/'+e.target.value}
+  root.addEventListener('input',e=>{
+   const k=e.target.dataset.field
+   if(keys[i].includes(k)){state.s[k]=Number(e.target.value);change()}
+  })
+  root.addEventListener('click',e=>{
+   const b=e.target.closest('button')
+   if(!b)return
+   const d=b.dataset
+   if('step' in d||'go' in d)return show(Number(d.step??d.go))
+   if('frame' in d){frame=+d.frame;return update()}
+   if('pin' in d){vin=+d.pin;return update()}
+   if('answer' in d){vin=+d.answer;state.answer[vin]=+b.value;return change()}
+   switch(b.id){
+    case 'pr-zoom':{
+     const big=$('.pr-image').classList.toggle('zoomed')
+     b.textContent=big?'还原图示':'放大图示';b.setAttribute('aria-pressed',String(big));break
+    }
+    case 'pr-next':
+     if(i!==5)return show(i+1)
+     state.tested=true;update();save()
+     $('.pr-feedback').scrollIntoView({block:'nearest'})
+     break
+    case 'pr-back':if(i>0)show(i-1);break
+    case 'pr-take':state.record={...state.s};update();save('已记录当前参数。');break
+    case 'pr-restore':if(state.record){state.s={...state.record};change();save('已恢复记录时的设计参数。')}break
+    case 'pr-reset':
+     if(confirm('重置当前任务的参数、进度及记录方案？其他任务不受影响。')){
+      Object.assign(state,{s:start(m),answer:[null,null],seen:[],record:null,tested:false});vin=0;show(0)
+     }
+     break
+    case 'pr-continue':location.hash='#practice/'+missions[(missions.indexOf(m)+1)%missions.length].id;break
+    case 'pr-export':{
+     const url=URL.createObjectURL(new Blob(['\uFEFF',report(m,state,evaluate(m,state))],{type:'text/plain;charset=utf-8'}))
+     const a=document.createElement('a');a.href=url;a.download='FICS-OpenLab-'+m.id+'.txt';a.click()
+     setTimeout(()=>URL.revokeObjectURL(url),2000)
+     break
+    }
+   }
+  })
+  show(i,false)
+ }
+ window.chipPractice={page,mount}
+})()
+
+;
 // Self-contained, offline experiments. All physical quantities in the model use SI units.
 (() => {
   'use strict';
@@ -3224,6 +5182,15 @@ window.drawChipPackage=(kit,s,t,m)=>{
         '把电阻或电容增大一倍，观察截止频率如何变化。')
     };
   }
+  // Both views use this sample. Express the 30° offset in twelfths of a
+  // cycle so a zero crossing lands exactly at midscale, even after aliasing.
+  function adcSample({n,fin,fs},k) {
+    const period=12*fs, phase=(12*k*fin+fs)%period
+    const sine=phase===0||2*phase===period ? 0 : Math.sin(tau*phase/period)
+    const v=1.65+1.4*sine, levels=2**n, step=3.3/levels
+    const code=Math.min(levels-1,Math.max(0,Math.floor(v/step)))
+    return {v,code,hold:(code+.5)*step}
+  }
   function quantize(s) {
     const levels = 2**s.n, step = 3.3/levels;
     const voltage = x => 1.65 + 1.4*Math.sin(2*tau*x + Math.PI/6);
@@ -3236,7 +5203,7 @@ window.drawChipPackage=(kit,s,t,m)=>{
     }
     for (let i=0; i<=Math.floor(samples); i++) {
       const x = i/samples;
-      const code = Math.min(levels-1, Math.max(0, Math.floor(voltage(x)/step)));
+      const {code} = adcSample(s,i);
       const y = 1 - (code+.5)/levels;
       stairs += (i?'V'+fmt(H*y):'M'+pts(x,y))+'H'+fmt(W*Math.min((i+1)/samples,1));
       dots += dot(x,y,'ld-orange ld-sample');
@@ -3266,7 +5233,7 @@ window.drawChipPackage=(kit,s,t,m)=>{
     const circles=dots.filter(([x,y])=>x>=0&&x<=1&&y>=0&&y<=1).map(([x,y,c])=>dot(x,1-y,c==='teal'?'ld-teal':'ld-orange')).join('')
     return chart(xt,yt,lines,circles,label)
   }
-  const api={hz,fmt,stat,plot}
+  const api={hz,fmt,stat,plot,adcSample}
   const demos={
     rc:{group:'滤波器设计',title:'RC 低通滤波器',question:'电阻加倍后，截止频率会怎样变化？',cfg:defs.rc,render:lowpass,
       chartTitle:'幅频响应',legends:['增益曲线','截止点','输入频率'],x:'频率 (Hz) · 对数刻度',y:'增益 (dB)',
@@ -3275,11 +5242,120 @@ window.drawChipPackage=(kit,s,t,m)=>{
     adc:{group:'采样与转换',title:'ADC 采样与量化',question:'怎样区分采样率不足和量化误差？',cfg:defs.adc,render:quantize,
       chartTitle:'采样与量化波形',legends:['模拟输入','量化保持值'],x:'时间 (ms) · 两个信号周期',y:'电压 (V)',
       preset:'观察混叠',apply:s=>{s.fs=s.fin*(s.fs<=2*s.fin?8:1.5)},formula:'Δ = 3.3 V / 2<sup>N</sup>',
-      model:'输入范围 0–3.3 V。正弦信号的中心电压为 1.65 V，峰值幅度为 1.4 V。阶梯线取各量化区间的中点，保持至下一次采样。'},
+      model:'输入范围 0–3.3 V。正弦信号的中心电压为 1.65 V，峰值幅度为 1.4 V，初相位 30°。恰在分界线上时取较高的码。阶梯线取各量化区间的中点，保持至下一次采样。'},
     ...window.makeSampling(api),...window.makeElectronics(api),...window.makePhysics(api),...window.makeDigital(api),...window.makeProcess(api),...window.makeBench(api),
     ...window.makeDigitalPlus(api),...window.makeRFPlus(api),...window.makeFabPlus(api),...window.makeApplied(api),...window.makeOptics(api),...window.makeComputer(api),...window.makePackaging(api)
   }
   const defaults=d=>Object.fromEntries(d.cfg.map(([k,,,,,v])=>[k,v]))
+  // Grade the selected parameters, independent of the playback cursor, view,
+  // or rounding of the formatted readouts. The first unmet constraint guides
+  // the next move. Hints stay optional so the student can explore first.
+  const challenges={
+    adc:{
+      goal:'采集 1 kHz 信号。每周期至少采 8 次，步长不超过 13 mV，原始数据率不超过 64 kbit/s。',
+      check:({fin,fs,n})=>fin!==1000?'把输入设为 1 kHz。':fs<8*fin?'每周期采样次数不足。':
+        3300/2**n>13?'量化步长偏大。':fs*n>64000?'当前数据率为 '+fmt(fs*n/1000)+' kbit/s，超过预算。':'',
+      hint:'用 3.3 V 除以量化级数求步长。数据率等于每秒样本数乘以每个样本的位数。',
+      why:'8 位时步长约 12.89 mV。每秒采 8000 次刚好用满 64 kbit/s。'
+    },
+    rlc:{
+      goal:'保持 L = 100 µH、C = 5 nF。让品质因数 Q 至少达到 4。',
+      check:({l,c,r})=>l!==100||c!==5?'先恢复指定的电感与电容。':Math.sqrt(l*1000/c)/r<4?'谐振峰还不够窄。':'',
+      hint:'先记录当前带宽。改变串联电阻，观察两处半功率点的间距。',
+      why:'减小电阻使 Q 上升，半功率带宽 R / (2πL) 随之缩小。谐振频率仍由 L 和 C 决定。'
+    },
+    dgfault:{
+      goal:'选择端 S 固定为 0。只执行一组向量就检出故障。',
+      check:({fault,tests,first})=>fault!==0?'把单点故障设为 S 固定 0。':tests!==1?'将执行向量数减到 1 组。':
+        first<4?'当前 S 原本就是 0。':first===4||first===7?'两个输入相同，选错支路也看不出差别。':'',
+      hint:'向量按 S、A、B 排列。先让正常选择端和故障选择端不同，再让两条支路输出不同。',
+      why:'正常电路选择 B，故障电路选择 A。101 和 110 都能让两路输出不同。'
+    },
+    litho:{
+      goal:'波长 300 nm，k₁ = 0.5。把最小线宽降至 200 nm 以内，同时保留至少 240 nm 焦深。',
+      check:({lambda,k,na})=>lambda!==300||k!==.5?'先恢复波长和分辨率系数。':
+        k*lambda/na>200?'线宽仍大于 200 nm。':.5*lambda/na**2<240?'线宽达标，但焦深不足。':'',
+      hint:'增大 NA 时，线宽按 1 / NA 缩小，焦深按 1 / NA² 缩小。留意第二项约束。',
+      why:'按当前步长，NA 在 0.75 至 0.79 之间都能同时满足线宽和焦深要求。'
+    },
+    interposer:{
+      goal:'使用两组 HBM，每引脚速率不超过 5 Gb/s。让有效带宽达到 1000 GB/s 或以上。',
+      check:({stacks,rate,util})=>stacks!==2?'本题只用两组堆栈。':rate>5?'单引脚速率超出上限。':
+        128*stacks*rate*util/100<1000?'实际带宽还差 '+fmt(1000-128*stacks*rate*util/100)+' GB/s。':'',
+      hint:'每个堆栈提供 1024 位接口。先把 bit 换成 byte，再乘以有效传输比例。',
+      why:'两组接口共 2048 位。以 5 Gb/s 为例，峰值是 1280 GB/s，传输比例达到 80% 时可送达 1024 GB/s。'
+    },
+    oxsplit:{
+      goal:'在 150 nm 硅层上形成 100 nm 氧化层。至少一半用热氧化生长，剩余硅厚不少于 120 nm。',
+      check:({d,si,grow})=>si!==150||d!==100?'先恢复初始硅厚和总膜厚。':grow<50?'热生长膜厚还不足一半。':
+        si-.0044*d*grow<120?'热氧化消耗的硅超过 30 nm。':'',
+      hint:'每生长 1 nm 氧化层约消耗 0.44 nm 硅。沉积的部分不消耗硅。',
+      why:'热生长占比在 50% 至 65% 的各档都达标。其余部分采用沉积，可在保持总膜厚的同时保留更多硅。'
+    },
+    rc:{
+      goal:'使用 10 kΩ 电阻，把低通截止频率调到 1 kHz，允许偏差 ±2%。',
+      check:s=>s.r!==10?'先把电阻恢复为 10 kΩ。':fcOf(s)>1020?'截止频率偏高。':fcOf(s)<980?'截止频率偏低。':'',
+      hint:'截止频率由 R 和 C 决定。改变输入频率只会移动观察点。',
+      why:'16 nF 与 10 kΩ 给出的时间常数是 160 µs，截止频率约为 995 Hz。'
+    },
+    timing:{
+      goal:'周期缩至 880 ps，最慢和最快路径分别为 850 ps、150 ps。让两项裕量都至少达到 10 ps。',
+      check:({period,max,min,skew})=>period!==880||max!==850||min!==150?'先设定周期和两条路径的延时。':
+        period+skew-max-100<10?'建立裕量不足。':min-skew-50<10?'保持裕量不足。':'',
+      hint:'接收时钟每晚到 1 ps，建立裕量增加 1 ps，保持裕量同时减少 1 ps。',
+      why:'时钟偏斜为 80 ps 或 90 ps 时两项都达标。可用余量总和固定为 30 ps。'
+    },
+    rfvna:{
+      goal:'串联损耗 20 Ω，谐振频率 100 MHz。选择测量频点，让传输功率占比达到 69% 或以上。',
+      check:({r,f0,f})=>r!==20||f0!==100?'保持损耗电阻和谐振频率不变。':
+        10000/((100+r)**2+(tau*(f-f0*f0/f))**2)<.69?'传输功率不足，检查测量点离谐振点有多远。':'',
+      hint:'观察反射功率最低的频率。支路仍有电阻损耗。',
+      why:'谐振时电抗抵消，传输占比为 (100 / 120)²，约 69.44%。其余功率分别被反射和耗散。'
+    },
+    etch:{
+      goal:'用 400 nm 保护条刻蚀 100 nm 金属膜。至少过刻 20%，并让金属顶宽不小于 340 nm。',
+      check:({w,d,ratio})=>w!==400?'保持保护条宽度为 400 nm。':d<120?'等效刻深不足以覆盖过刻余量。':
+        w-2*d*ratio<340?'侧蚀过多，剩余顶宽不足。':'',
+      hint:'每侧都要扣除一次侧蚀量。单侧侧蚀量等于等效刻深乘以横纵速率比。',
+      why:'两侧最多共损失 60 nm。过刻越多，对侧向刻蚀的限制就越严格。'
+    },
+    probe:{
+      goal:'节点内阻为 10 kΩ，自身电容为 8 pF。选择探头，让带宽损失不超过 20%。',
+      check:({r,c,p})=>r!==10||c!==8?'先恢复给定的被测节点。':p/(p+c)>.2?'附加电容拖低了测量带宽。':'',
+      hint:'比较接入探头前后的总电容。新的带宽与原带宽之比为 C / (C + Cₚ)。',
+      why:'探头电容为 2 pF 时还能保留 80% 的带宽。继续减小探头电容，读数会更接近原节点。'
+    },
+    repeat:{
+      goal:'零点偏差为 1 mV，单次标准差为 4 mV。最多测 32 次，把总误差降到 1.25 mV 以内。',
+      check:({bias,sd,n})=>bias!==1||sd!==4?'先恢复仪表的偏差与标准差。':n>32?'测量次数超过预算。':
+        Math.hypot(bias,sd/Math.sqrt(n))>1.25?'随机误差还偏大。':'',
+      hint:'偏差和标准误差的平方和不能超过 1.25²。重复测量只能缩小随机误差。',
+      why:'至少要测 29 次。即使继续增加次数，1 mV 的固定偏差仍然存在。'
+    }
+  }
+  for(const [id,task] of Object.entries(challenges))demos[id].challenge=task
+  // Compare the values actually printed by each model. Numeric-looking bit
+  // patterns and categorical states are labels, not scalar measurements.
+  const scale={f:1e-15,p:1e-12,n:1e-9,µ:1e-6,m:1e-3,'':1,k:1e3,M:1e6,G:1e9}
+  function readingDelta(id,index,previous,current) {
+    if(previous===current)return '不变'
+    if(id==='dgmux'||(index===2&&(id==='dgfault'||id==='counter')))return '已变化'
+    const parse=s=>s.replace(/−/g,'-').replace(/μ/g,'µ').match(/^([+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*([^\s\d]*)$/i)
+    const a=parse(previous),b=parse(current)
+    if(!a||!b)return '已变化'
+    let before=Number(a[1]),unit=b[2]
+    if(a[2]!==b[2]){
+      const metric=u=>u.match(/^([fpnµmkMG]?)(Hz|Ω|s|A|V|F|W|J|m)$/)
+      const from=metric(a[2]),to=metric(b[2])
+      if(!from||!to||from[2]!==to[2])return '已变化'
+      before*=scale[from[1]]/scale[to[1]]
+    }
+    const delta=Number(b[1])-before
+    if(Math.abs(delta)<1e-12)return '不变'
+    if(unit==='%')unit='个百分点'
+    if(/^dB(?:m|c|FS)$/.test(unit))unit='dB'
+    return (delta>0?'+':'−')+Number(Math.abs(delta).toPrecision(6))+(unit?' '+unit:'')
+  }
   const preview=new Map()
   // Generate each card's thumbnail from the same model as its interactive chart.
   const scenes=window.makeScenes(api)
@@ -3291,7 +5367,7 @@ window.drawChipPackage=(kit,s,t,m)=>{
   }
   function open(el,id){
     close()
-    const d=demos[id],state=defaults(d),cfg=d.cfg
+    const d=demos[id],state=defaults(d),cfg=d.cfg,task=d.challenge
     el.classList.add('labdemo')
     el.innerHTML=`<section class="ld-shell">
       <div class="ld-graph">
@@ -3299,17 +5375,50 @@ window.drawChipPackage=(kit,s,t,m)=>{
         <div class="ld-key">${d.legends.map((s,i)=>`<span class="${(id==='rc'?['','ld-teal','ld-orange']:['','contrast','alternate'])[i]}">${s}</span>`).join('')}</div></div>
         <div class="ld-unit">${d.y}</div><div class="ld-chart"></div>
         <div class="ld-abscissa">${d.x}</div><div class="ld-readings"></div>
-        <section class="ld-saved" hidden><div class="ld-before"></div><div class="ld-settings"></div></section>
+        <section class="ld-saved" aria-label="与记录值对比" hidden>
+          <div class="ld-settings"></div><div class="ld-before"></div>
+          <div class="ld-diff-label">当前 − 记录 · 按显示值估算</div>
+          <div class="ld-diff"></div><p class="ld-context"></p>
+        </section>
         <div class="ld-actions"><button type="button" class="ld-keep">记录读数</button><button type="button" class="ld-load" hidden>恢复参数</button><button type="button" class="ld-clear" hidden>清除记录</button></div>
       </div>
       <aside class="ld-options" aria-label="实验参数">
         <div class="ld-head"><h3>实验参数</h3><button type="button" class="ld-reset">重置</button></div>
         ${controls(cfg)}<button type="button" class="ld-preset">${d.preset}</button>
+        ${task?`<section class="ld-challenge" aria-label="动手挑战">
+          <h3>动手挑战</h3><p class="ld-goal">${task.goal}</p>
+          <p class="ld-feedback" role="status"></p>
+          <details class="ld-hint"><summary>查看提示</summary><p>${task.hint}</p></details>
+        </section>`:''}
         <div class="ld-model"><div>${d.formula}</div>${d.model?`<p>${d.model}</p>`:''}</div>
       </aside>
       <div class="ld-note" aria-live="polite"></div></section>`
     const $=sel=>el.querySelector(sel)
     const current=active=scenes.attach(el,id,state)
+    let snapshot
+    function compare(){
+      if(!snapshot)return
+      const recorded=el.querySelectorAll('.ld-before strong')
+      const values=el.querySelectorAll('.ld-readings strong')
+      const deltas=Array.from(values,(v,i)=>{
+        const row=document.createElement('span')
+        row.className='ld-delta'
+        row.textContent=readingDelta(id,i,recorded[i].textContent,v.textContent)
+        row.setAttribute('aria-label',v.previousElementSibling.textContent+'变化量 '+row.textContent)
+        return row
+      })
+      $('.ld-diff').replaceChildren(...deltas)
+      const changed=cfg.filter(([k])=>state[k]!==snapshot[k])
+      let context='试着只改一个参数，比较三个读数的变化。'
+      if(changed.length===1){
+        const [k,label,,,,,display]=changed[0]
+        context='仅调整了'+label+'，由 '+display(snapshot[k])+' 变为 '+display(state[k])+'。'
+        if(deltas.every(x=>x.textContent==='不变'))context+='当前显示精度下，三个读数均未变化。'
+      }else if(changed.length>1){
+        context='同时调整了'+changed.map(x=>x[1]).join('、')+'。恢复参数后逐项调整，更容易分辨各自的影响。'
+      }
+      $('.ld-context').textContent=context
+    }
     function render(){
       cfg.forEach(([k,,min,max,,,display])=>{
         const input=$('[data-key="'+k+'"]'),value=display(state[k])
@@ -3323,19 +5432,26 @@ window.drawChipPackage=(kit,s,t,m)=>{
       $('.ld-chart').innerHTML=result.plot
       $('.ld-readings').innerHTML=result.readings
       $('.ld-note').innerHTML=result.note
+      compare()
+      if(task){
+        const retry=task.check(state)
+        $('.ld-challenge').dataset.passed=String(!retry)
+        const message=retry?'继续尝试 · '+retry:'已达标 · '+task.why
+        if($('.ld-feedback').textContent!==message)$('.ld-feedback').textContent=message
+      }
       if(id==='adc')$('.ld-preset').textContent=state.fs<=2*state.fin?'提高采样率':'观察混叠'
     }
     $('.ld-options').addEventListener('input',e=>{
       const k=e.target.dataset.key
       if(Object.hasOwn(state,k)){state[k]=Number(e.target.value);render()}
     })
-    let snapshot
     const saved=$('.ld-saved'),keep=$('.ld-keep'),recall=$('.ld-load'),clear=$('.ld-clear')
     keep.onclick=()=>{
       snapshot={...state}
       $('.ld-before').innerHTML=$('.ld-readings').innerHTML
       $('.ld-settings').textContent='记录时 · '+cfg.map(([k,label,,,,,format])=>label+' '+format(snapshot[k])).join('　')
       saved.hidden=recall.hidden=clear.hidden=false
+      compare()
       keep.textContent='更新记录'
     }
     recall.onclick=()=>{Object.assign(state,snapshot);render()}

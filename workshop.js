@@ -49,7 +49,7 @@ window.makeWorkshop=({demos,thumb})=>{
  const level=k=>simple.has(k)?'入门':'进阶'
  const bindings={
    tsvreveal:'tsvref001',bgastrain:'bgaref001',
-   interposer:'tsmc009 nycuc018 nvhw004',
+   interposer:'tsmc009 nycuc018 nvhw004 course-imec-chiplets course-intel-foveros-25d course-ucie-chiplet course-ucie-packaging course-ucie-versions',
    cacheline:'armhw005 nvhw010 applehw001',occupancy:'nvhw002 nvhw006 applehw006',cpistall:'applehw009 armhw012 armhw011',
    leddrive:'anos001 anos002 anos003',ledmix:'anos006 anos004 anos005',
    proximity:'anos011 anos012 anos013',ledheat:'anos021 anos022 anos025',padfit:'anos026 anos028',
@@ -77,7 +77,7 @@ window.makeWorkshop=({demos,thumb})=>{
    rare:"l04 ssci12_10 adim008",
    dgmux:"d01 ssbc17 logic02 cn02 design01 vis07",
    dgwidth:"cn02 d02 zh005 cn05 tim014",
-   dgfault:"d03 vlsi009 vlsi008 yt017 logic02 d01",
+   dgfault:"d03 vlsi009 vlsi008 yt017 logic02 d01 course-hdlbits-and course-cocotb-adder",
    dgcover:"vlsi009 d03 vlsi007 vlsi008 yt017 zh003 zh004",
    dgfsm:"d04 cn02 design02 zh005 vlsi002 vis11 stan008",
    dgdds:"adim030 mit006 adim002 ti011",
@@ -101,17 +101,17 @@ window.makeWorkshop=({demos,thumb})=>{
    liftoff:"zh016 zh017 ucb017 e04 p04 p05 p02",
    stepheight:"stan016 mit027 nano08 m05",
    activate:"stan013 vis03 vis12 zh013 stan014 p09 m07",
-   overlay:"ssed23_05 ssed27_04 zh014 stan012",
+   overlay:"ssed23_05 ssed27_04 zh014 stan012 course-intel-foveros-3d",
    stackrc:"stan012 ssed23_05 ssed27_04 ssci04_02 mit024",
    cdwindow:"mit026 ucb018 mit025",
-   bondyield:"mit025 ssed23_05 ssed27_04 isscc2024-1",
+   bondyield:"mit025 ssed23_05 ssed27_04 isscc2024-1 course-imec-chiplet-test",
    rc:'cad3 e01 yt001 stan001 mit012 stan006 circuit09 mit007 tim005 tim037 adim025 adim043 max011 ssbc05 ssci01_02',highpass:'e01 stan001 mit012 yt001 tim002 tim007',biquad:'cad3 stan006 mit012 tim003 tim004 adim038 adim039 max012',
    damping:'cad3 mit009 circuit04 aalto-feedback ti014 e02 ssci06_03 ssci11_04 adim035 adim038',sallen:'cad4 aalto stan006 tim001 tim037 max012',ripple:'cad4 aalto adi007 adim039 max012',order:'aalto cad4 adi007 tim037 max011 max012',
    charging:'e01 cad5 stan001 mit007 tim005 tim035 tim038 adim031 ssbc02 ssbc14',invert:'vis10 e01 circuit05 circuit03 ucb001 yt002 ti022 mit007 l01 tim004 tim009 tim010 tim020 tim049 max003 max022 adim017 adim020 adim022 ssbc10 ssbc12 ssbc13 ssci14_04',
    gbw:'aalto-ic e02 circuit05 ucb001 circuit04 mit009 yt002 aalto-feedback circuit03 tim022 adim018 adim019 adim025 ssbc16 ssbc18 ssci06_03 ssci11_04',slew:'ti003 ti002 aalto-ic yt002 ucb001 ssci11_04 tim005 adim020',
    adc:'aalto-alias ucb002 cn01 ti007 ti008 ti012 yt005 mit006 mit010 aalto ucb003 adim002 adim013 adim015 adim016 tim037 max010 max011 max025 ssci12_05 ssci14_06 ssci05_02 ssed28_02 ssed28_03 ssed28_05 ssed28_08',
    track:'cad5 mit010 yt005 ti009 adim006 adim043 max013 tim035 tim038 tim039 tim040 tim043 ssed28_03 ssed28_07',sc:'cad6 mit010 ssci08_03 adim031 ssed19_01',ktc:'cad9 ti004 ti023 mit010 ssci15_03 ssci08_03 adim004 ssed28_07',fft:'cad8 ti024 mit004 mit006 yt030 aalto-alias adim002 adim003 adim005 adim041 max025 ssci11_02',enob:'cad9 ti010 ti013 ti024 ucb002 ti008 adi024 adim001 adim003 adim006 adim007 max010 ssed25_10 ssed25_11 ssci14_06',
-   logic:'vis07 design01 d01 d04 cn02 logic02 d02 d03 yt007 design02 zh005 design03 ssbc17 ssci13_02',dff:'vis11 d04 cn02 design02 yt009 d02 mit002 stan008',
+   logic:'vis07 design01 d01 d04 cn02 logic02 d02 d03 yt007 design02 zh005 design03 ssbc17 ssci13_02',dff:'vis11 d04 cn02 design02 yt009 d02 mit002 stan008 course-hdlbits-clock course-hdlbits-tff course-cocotb-timing',
    counter:'zh006 vis11 d04 cn02 design02 d02 zh005 stan008 mit016',pwm:'stan002 mit011 zh005',power:'yt010 mit001 vlsi001 stan007 yt008 vlsi004 ssci05_01 ssci06_05 ssci13_02 ssci12_07 ssci15_07 ssed29_02 ssed21_01',
    rlc:'design09 design08 mit013 r04 e01 ssbc06 ssbc07 ssbc20 ssed24_11',match:'adi011 r02 r03 r04 ucb006 adi025 design06 design09 design10 ucb008 mit013 l02 max042 max044 max045 ssci14_05',
    quarter:'ucb006 mit013 ucb007 r03 design06 adim032 max042 ssed24_01',image:'vis01 r01 design08 adi014 adi016 yt012 ucb005 design07 ssci01_05 ssci01_06 ssci09_06 max040 max044',
@@ -120,7 +120,7 @@ window.makeWorkshop=({demos,thumb})=>{
    wire:'vlsi021 vis05 mit001 eda01 vlsi001 stan012 eda04 design05 yt016 ssbc16 max034 max038 adim032',irdrop:'vlsi022 vlsi019 design05 eda05 eda04 stan012 tim051',
    diode:'nano10 nano09 nano11 zh010 mit017 mit018 mit022 nano04 yt021 ssbc08 ssbc14 ssbc15 tim011 max030',junction:'nano11 nano09 mit017 nano10 yt021 ssci04_03 ssci12_03',
    mos:'aalto-mos aalto-ic nano09 mit018 stan003 circuit02 mit008 yt022 ucb014 ssci04_03 ssci04_04 ssci04_05 ssci02_01 ssbc09',gm:'l06 circuit06 mit018 stan003 circuit02 mit008 circuit01 ssci04_05 ssci08_02 ssci02_01',
-   swing:'vis09 ucb016 mit017 stan003 yt022 ssci04_04 ssed29_02',litho:'cn08 nano02 nano01 e03 fab01 e04 zh014 yt025 nano04 p07',
+   swing:'vis09 ucb016 mit017 stan003 yt022 ssci04_04 ssed29_02',litho:'cn08 nano02 nano01 e03 fab01 e04 zh014 yt025 nano04 p07 course-asml-rayleigh',
    oxidation:'nano03 nano01 e04 nano04 stan012',diffusion:'vis03 vis12 e04 nano01 nano04 stan014',yield:'mit025 mit026 ucb018 ssci09_03',
    bragg:'vis04 nano06 nano05 cn07 mit029',film:'mit031 mit021 nano05 ucb020',afm:'nano08 yt028 stan017 mit028 nano05 mit029',
    fourprobe:'stan013 ucb020 stan016 nano05',probe:'vis02 yt029 pcb01 circuit09 l02 pcb02 adim032 max034',rise:'yt029 vis02 pcb01 l02 pcb02 max033 max038 max039 ssed25_02',
@@ -206,6 +206,8 @@ window.makeWorkshop=({demos,thumb})=>{
  const appNotes=window.LIBRARY.items.filter(x=>x.noteLab)
  const companions=window.LIBRARY.items.filter(x=>x.companion)
  for(const x of [...appNotes,...companions])courseMap.set(x.id,[x.noteLab||x.companion])
+ const accompanies=(id,lab)=>courseMap.get(id)?.includes(lab)
+ const extraCourses=window.LIBRARY.items.filter(x=>x.companion||x.id.startsWith('course-')&&courseMap.has(x.id))
  const labLink=k=>`<a href="#lab/${k}">${demos[k].title} →</a>`
  const related=keys=>keys?.length?`<div class="lab-jump"><strong>站内实验</strong>${keys.map(labLink).join('')}</div>`:''
  const jump=id=>related(courseMap.get(id)?.slice(0,3))
@@ -228,8 +230,10 @@ window.makeWorkshop=({demos,thumb})=>{
      return (!stage||stage===level(k))&&terms.every(t=>text.includes(t))
    })
  }
+ const practiceQuery=/综合实践|芯片设计实践|反相器设计|实践项目/
  function resultsFor(q,area){
    if(!q.trim())return ''
+   if(practiceQuery.test(q))return window.practiceBanner()
    const group=tracks.find(g=>g.title===area)
    const matching=search(q,group)
    if(/从一片硅|芯片制造|制造流程|芯片生产|流片流程|芯片全流程/.test(q))return window.openLabChip.banner()
@@ -247,10 +251,12 @@ window.makeWorkshop=({demos,thumb})=>{
    <div class="lab-filters"><input type="search" aria-label="搜索互动实验" placeholder="搜索实验，例如 FFT、光刻、运放" id="lab-query" maxlength="60">
    <select aria-label="实验难度" id="lab-level"><option value="">全部难度</option><option>入门</option><option>进阶</option></select></div></div>
    ${!current||current.id==='fab'?window.openLabChip.banner():''}
+   ${!current?window.practiceBanner():''}
    <div class="shelf"><aside class="bench-tabs" aria-label="按专业浏览"><a href="#lab" ${current?'':'aria-current="page"'}>全部方向<span>${ordered.length}</span></a>${links}</aside>
    <div class="lab-results">${listing(current,'','')}</div></div></section>`
  }
  function listing(g,q,stage){
+   if(practiceQuery.test(q))return '<a class="cf-study" href="#practice">综合实践 · 反相器设计 →</a>'
    const visible=search(q,g,stage)
    if(/从一片硅|芯片制造|制造流程|芯片生产|流片流程|芯片全流程/.test(q))return '<a class="cf-study" href="#chip">从一片硅到一颗芯片 · 全流程动画 →</a>'
    if(!visible.length)return `<div class="panel empty"><h3>当前条件下没有实验</h3><p>可以换个关键词或选择其他方向。</p><button class="txt" id="lab-clear">清除筛选</button></div>`
@@ -270,7 +276,10 @@ window.makeWorkshop=({demos,thumb})=>{
    const w=document.querySelector('.workshop')
    if(!w)return
    const target=w.querySelector('.lab-results'),box=w.querySelector('#lab-query'),stage=w.querySelector('#lab-level')
-   const refresh=()=>{target.innerHTML=listing(byArea(w.dataset.section),box.value,stage.value)}
+   const refresh=()=>{
+    target.innerHTML=listing(byArea(w.dataset.section),box.value,stage.value)
+    w.querySelectorAll('.cf-banner,.pr-banner').forEach(el=>{el.hidden=Boolean(box.value.trim()||stage.value)})
+   }
    box.oninput=e=>{if(!e.isComposing)refresh()}
    box.oncompositionend=refresh
    stage.onchange=refresh
@@ -282,13 +291,13 @@ window.makeWorkshop=({demos,thumb})=>{
    const relatedNotes=appNotes.filter(x=>x.noteLab===id)
    const references=relatedNotes.length?`<section class="bench-notes panel"><h2>配套应用笔记</h2>${relatedNotes.map(x=>
     `<a href="#read/${x.id}/lab/${id}"><b>${E(x.title)}</b><span>${E(x.by.split(' · ')[0])} · ${x.lang} · ${x.ext}</span></a>`).join('')}</section>`:''
-   const courses=companions.filter(x=>x.companion===id&&x.id!==reading.id)
+   const courses=extraCourses.filter(x=>accompanies(x.id,id)&&x.id!==reading.id)
    const relatedCourses=courses.length?`<section class="bench-notes bench-courses panel"><h2>配套课程与技术资料</h2>${courses.map(x=>
     `<a href="#read/${x.id}/lab/${id}"><b>${E(x.title)}</b><span>${E(x.by.split(' · ')[0])} · ${x.lang}${x.requiresYT?' · 视频可能需 VPN':''}</span></a>`).join('')}</section>`:''
    const next=i+1<g.keys.length?`<a href="#lab/${g.keys[i+1]}">下一个实验 · ${demos[g.keys[i+1]].title} →</a>`:`<a href="${areaLink(g)}">返回${g.title}实验 →</a>`
    return `<section class="bench-detail"><div class="crumb"><a href="#lab">互动实验</a><i>/</i><a href="${areaLink(g)}">${g.title}</a><i>/</i>${d.theme.name}</div>
     <div class="bench-title"><h1>${d.title}</h1><select id="lab-switch" aria-label="切换实验"><option disabled selected value="">切换实验</option>${tracks.map(t=>`<optgroup label="${t.title}">${t.keys.map(k=>`<option value="${k}">${demos[k].title}</option>`).join('')}</optgroup>`).join('')}</select></div>
-    <p class="lead">${d.question}</p><div id="demo"></div><div class="bench-end"><a href="#read/${reading.id}${reading.companion||reading.noteLab?'/lab/'+id:''}">配套学习 · ${E(reading.title)} →</a>${next}</div>${references}${relatedCourses}</section>`
+    <p class="lead">${d.question}</p><div id="demo"></div><div class="bench-end"><a href="#read/${reading.id}${accompanies(reading.id,id)?'/lab/'+id:''}">配套学习 · ${E(reading.title)} →</a>${next}</div>${references}${relatedCourses}</section>`
  }
- return {page,related,jump,topic,bind,resultsFor,count:ordered.length}
+ return {page,related,jump,topic,bind,resultsFor,accompanies,count:ordered.length}
 }

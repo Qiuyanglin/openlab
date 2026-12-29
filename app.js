@@ -1,7 +1,7 @@
 // Aggregate only on the approved Pages deployment. No client ID, query or hash leaves the browser.
 ;(()=>{
  const footer=document.getElementById('viewCount')
- if(!footer||location.origin!=='https://qiuyanglin.github.io'||
+ if(!window.LIBRARY||!footer||location.origin!=='https://qiuyanglin.github.io'||
     !['/openlab/','/openlab/index.html'].includes(location.pathname)||window.LIBRARY.local)return
  const url='https://countapi.mileshilliard.com/api/v1/hit/fics_openlab_qiuyanglin_525548d_pv'
  let previous,highest=null,serial=0
@@ -34,8 +34,52 @@
 })()
 
 ;
+;(()=>{
+ const mark='<svg class="cf-mark" viewBox="0 0 124 78" aria-hidden="true"><g transform="translate(6 3)"><circle cx="36" cy="36" r="34" fill="#1250b8" stroke="#9be0ff" stroke-width="2"/><path d="M7 18H65M3 30H69M3 42H69M7 54H65M18 7V65M30 3V69M42 3V69M54 7V65" stroke="#84d4ff" fill="none"/><path d="M30 30h12v12H30Z" fill="#94f0d7"/><path d="M55 46L86 29 116 46 86 63Z" fill="#81c6fa"/><path d="M55 54L86 71 116 54M55 48L86 65 116 48" stroke="#8feddf" stroke-width="3" fill="none"/><path d="M60 33L86 19 112 33 86 47Z" fill="#effaff"/><path d="M70 33L86 24 102 33 86 42Z" fill="#268fbd"/></g></svg>'
+ function banner(){
+   return '<a class="cf-banner" href="#chip">'+mark+'<span><b>从一片硅到一颗芯片</b><small>12 步交互动画 · 设计、制造、封装与测试</small></span><strong>开始探索 →</strong></a>'
+ }
+ window.chipBanner=banner
+ window.practiceBanner=()=>`<a class="pr-banner" href="#practice">
+ <svg viewBox="0 0 64 54" width="57" height="48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M4 35h9v-16h10v16h8M32 10v34l22-17z"/><circle cx="57" cy="27" r="3" fill="white"/><path d="M60 27h4" /><path d="M20 6h28M20 49h28" stroke="#1b9c91" stroke-linecap="round"/></svg>
+ <span><b>芯片设计综合实践</b><small>设计一颗 CMOS 反相器，验证它能否按时翻转。</small></span><strong>进入实践 →</strong></a>`
+ // The static reading catalogue stays available even if the simulator bundle is unavailable.
+ let load,failed=false
+ const needs=(k,id)=>['lab','path','paths','practice','chip','topic','read'].includes(k)||(k==='library'&&id)
+ const offline='<div class="ol-unavailable" role="status">实验组件未能载入。可以先读课程，或<a href="" data-lab-retry>重新加载</a>。</div>'
+ window.labOffline=()=>offline
+ window.ensureLabs=(k,id,render)=>{
+   if(window.labBench||failed||!needs(k,id))return true
+   if(!load){
+    load=document.createElement('script')
+    load.src='./labs.js?v=17'
+    const finish=()=>{
+     clearTimeout(timer)
+     if(!window.labBench){
+       failed=true
+       window.labBench={unavailable:true,close(){},jump:()=>'',related:()=>'',name:()=> '互动实验',
+         resultsFor:()=>'',topic:()=>'<a href="#lab">互动实验 →</a>',open(el){if(el)el.innerHTML=offline}}
+     }
+     const [page,subject]=location.hash.slice(1).split('/')
+     if(needs(page,subject)) render()
+    }
+    const timer=setTimeout(()=>{if(!window.labBench){load.onload=load.onerror=null;finish()}},8000)
+    load.onload=load.onerror=finish
+    document.head.append(load)
+   }
+   return false
+ }
+ document.addEventListener('click',e=>{if(e.target.closest('[data-lab-retry]')){e.preventDefault();location.reload()}})
+})()
+
+;
 (()=>{
 'use strict'
+if(!window.LIBRARY || !window.setupLearning || !window.setupStudy){
+ const note=document.querySelector('.ol-start [role="status"]')
+ if(note)note.textContent='课程目录未能载入。请重新加载，或先查看下方的公开资料。'
+ return
+}
 const $=s=>document.querySelector(s),root=$('#root'),{items,local,text}=window.LIBRARY, index=new Map(items.map(i=>[i.id,i]))
 const E=s=>String(s??'').replace(/[<>"'&]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const U=s=>encodeURIComponent(s||''),decode=s=>{try{return decodeURIComponent(s||'')}catch{return ''}}
@@ -55,13 +99,23 @@ const nav=[['home','首页'],['areas','专业分区'],['paths','学习路线'],[
 $('#nav').innerHTML=nav.map(([key,label])=>`<a href="#${key}">${label}</a>`).join('')
 
 $('.hamburger').innerHTML=icon('menu')
-let memory={},timer
-function list(key){try{return JSON.parse(localStorage.getItem('fics.'+key)||'[]')}catch{return memory[key]||[]}}
+let timer
+// Quota errors can leave an older value readable even after the write failed.
+const memory=new Map()
+function list(key){
+ if(memory.has(key))return memory.get(key)
+ try{
+  const value=JSON.parse(localStorage.getItem('fics.'+key)||'[]')
+  return Array.isArray(value)?value:[]
+ }catch{return []}
+}
 function toggle(key,id){
  const a=new Set(list(key));a.has(id)?a.delete(id):a.add(id)
- memory[key]=[...a];try{localStorage.setItem('fics.'+key,JSON.stringify([...a]))}catch{notify('浏览器限制了存储，本次打开期间有效')}
+ try{localStorage.setItem('fics.'+key,JSON.stringify([...a]));memory.delete(key)}
+ catch{memory.set(key,[...a])}
  return a.has(id)
 }
+function notifyChange(key,msg){notify(msg+(memory.has(key)?'。浏览器存储受限，本次更改仅在当前页面打开期间有效。':''))}
 function notify(msg){clearTimeout(timer);$('#toast').textContent=msg;$('#toast').className="on";timer=setTimeout(()=>$('#toast').className='',2100)}
 function link(href,label,cls='btn'){return `<a class="${cls}" href="${E(href)}" rel="noopener noreferrer" target="_blank">${label}</a>`}
 function saveBtn(id){const on=list('saved').includes(id);return `<button class="save ${on?'on':''}" data-save="${id}" aria-label="${on?'取消收藏':'收藏'}" title="${on?'取消收藏':'收藏'}" aria-pressed="${on}">${icon('save',19)}</button>`}
@@ -267,7 +321,7 @@ const providerRules=[
  ['SSCS',['ieeesscs','固态电路学会','ieee固态电路学会'],/\bSSCS\b/i],
  ['ESSCIRC / ESSERC',['欧固','欧洲固态电路会议','esscirc/esserc'],/\b(?:ESSCIRC|ESSERC)\b/i],
  ['阿尔托大学',['aalto','阿尔托','aaltouniversity','kwantaekim'],/阿尔托大学|Kwantae Kim/i],
- ['ISSCC',['keynote','plenary'],/\bISSCC\b/i],
+ ['ISSCC',[],/\bISSCC\b/i],
  ['MIT',['麻省理工','麻省理工学院','mitocw'],/\bMIT\b|\.mit\.edu\b/i],
  ['斯坦福',['stanford','斯坦福大学'],/stanford|斯坦福/i],
  ['伯克利',['ucberkeley','berkeley','加州大学伯克利分校'],/berkeley|伯克利/i],
@@ -277,6 +331,20 @@ const providerRules=[
  ['康奈尔',['cornell','康奈尔大学'],/Cornell|康奈尔/i],
  ['OpenROAD',[],/OpenROAD/i]
 ]
+const flat=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/[\s，。·、：?？_\-]/g,'')
+const sourceNames=new Map(providerRules.flatMap(([label,aliases])=>[label,...aliases].map(s=>[flat(s),label])))
+const prefixes=[...sourceNames.keys(),'esscirc','esserc'].sort((a,b)=>b.length-a.length)
+function searchTerms(query){
+ return query.normalize('NFKC').trim().replace(/\s*\/\s*/g,'/')
+  .replace(/\b(Analog Devices|Texas Instruments|Maxim Integrated|IEEE SSCS|ams OSRAM|Application Notes?)\b/gi,m=>m.replace(/ /g,''))
+  .split(/\s+/).map(flat).filter(Boolean).flatMap(term=>{
+   if(sourceNames.has(term))return [term]
+   // Keep English words such as "Tiny" intact while accepting TI运放 and 欧固2025.
+   const prefix=prefixes.find(p=>term.startsWith(p)&&term.length>p.length&&
+     (/^[\p{Script=Han}\d]/u.test(term.slice(p.length))||/\p{Script=Han}$/u.test(p)))
+   return prefix?[prefix,term.slice(prefix.length)]:[term]
+  })
+}
 const origins=new Map(items.map(x=>{
  const info=[x.plenary?'ISSCC':x.by,x.url,x.youtube].join(' ')
  const labels=providerRules.filter(([name,,pattern])=>pattern.test(info)||
@@ -286,11 +354,16 @@ const origins=new Map(items.map(x=>{
 const providerList=[...providerRules.map(([name])=>name),'其他来源']
 const sourcesOf=arr=>providerList.filter(name=>arr.some(x=>origins.get(x.id).includes(name)))
 const comesFrom=(x,name)=>!name||origins.get(x.id).includes(name)
-function termScore(x,t,title,meta,body){
- const provider=providerRules.find(([label,aliases])=>label.toLowerCase()===t||aliases.includes(t))
- if(provider)return comesFrom(x,provider[0])?7:0
+function termScore(x,t,title,meta,body,compound){
+ if(t==='keynote'||t==='plenary')return x.plenary?10:0
+ const provider=sourceNames.get(t)
+ if(provider){
+  if(comesFrom(x,provider))return 7
+  // The issuer of a plenary is ISSCC. A multi-word search can also name the speaker's affiliation.
+  return compound&&x.plenary&&providerRules.some(([name,,pattern])=>name===provider&&pattern.test(x.by))?4:0
+ }
  if(/^(超?大规模(集成)?电路(设计)?|超大规模集成|vlsi)$/.test(t))t='vlsi'
- if(/^(?:应用笔记|applicationnotes?|应用报告)$/.test(t))return x.noteLab?10:0
+ if(/^(?:应用笔记|applicationnotes?|应用报告)$/.test(t))return x.kind==='应用笔记'?10:0
  if((t==='微电子'||t==='微电子学'||t==='microelectronics')&&['半导体器件','微纳工艺','材料表征'].includes(field(x)))return 6
  return title.includes(t)?10:meta.includes(t)?4:body.includes(t)?1:0
 }
@@ -304,7 +377,7 @@ const tagMatch=(x,k)=>!k||(k==='不含 YouTube'&&!learning.youtubeURL(x))||x.lan
 function startPage(t,kind,tag){
  const main=index.get(t.course),source=inArea(t),filters=tagsFor(source),suppliers=sourcesOf(source)
  if(!filters.includes(tag)&&!suppliers.includes(tag))tag=''
- const all=source.filter(x=>suppliers.includes(tag)?comesFrom(x,tag):tagMatch(x,tag)),kindsHere=filtersIn(all)
+ const all=source.filter(x=>suppliers.includes(tag)?comesFrom(x,tag):tagMatch(x,tag)),kindsHere=filtersIn(source)
  if(!kindsHere.includes(kind))kind=''
  const matches=all.filter(x=>!kind||x.kind===kind).sort((a,b)=>Number(b.id===t.course)-Number(a.id===t.course)||kinds.indexOf(a.kind)-kinds.indexOf(b.kind))
  const prefix='#topic/'+t.id
@@ -315,33 +388,43 @@ function startPage(t,kind,tag){
  <div class="quick panel">${starter(t.video,'精选视频')}${starter(t.lab,'动手实验')}</div></div>
  <div class="switches"><div class="chips">${['',...kindsHere].map(v=>`<a class="${v==kind?'chosen':''}" href="${prefix}/${U(v)}${tag?'/'+U(tag):''}">${v||'全部'} <small>${v?all.filter(x=>x.kind==v).length:all.length}</small></a>`).join('')}</div>
  <select aria-label="按语言、阶段或来源筛选" id="refine"><option value="">进一步筛选</option><optgroup label="来源">${selectOptions(suppliers,tag)}</optgroup><optgroup label="语言、阶段与许可">${selectOptions(filters,tag)}</optgroup></select></div>
- <div class="panel">${compactRows(matches,kind||tag?0:12)}</div>
+ <div class="panel">${compactRows(matches,kind||tag?0:12)||`<div class="empty"><h3>没有符合条件的资源</h3><a href="${prefix}">清除筛选</a></div>`}</div>
  <div class="moreTopics">${topics.filter(y=>y!==t).map(y=>`<a href="#topic/${y.id}">${y.name}</a>`).join('')}</div>`
 }
+const savedTag='仅看已收藏'
 function filterLibrary(k,q,c,f,tag,provider){
- const saved=k=='saved',course=k=='courses'
- const base=items.filter(x=>course?(x.kind=='系统课程'||x.kind=='视频讲解'||x.ext=='视频'):saved?list('saved').includes(x.id):true)
+ const saved=k==='saved'||(k==='library'&&tag===savedTag),course=k==='courses'
+ const bookmarks=saved?new Set(list('saved')):null
+ const base=course?items.filter(x=>x.kind==='系统课程'||x.kind==='视频讲解'||x.ext==='视频'):items
+ // Each selection stays visible even when the combination has no matching resource.
  const cats=areas.filter(s=>base.some(x=>field(x)===s))
  if(c&&!cats.includes(c))c=field(base.find(x=>x.cat===c)||{})||''
- const first=base.filter(x=>!c||field(x)==c)
- const types=filtersIn(first)
+ const types=filtersIn(base)
  if(!types.includes(f))f=''
- const second=first.filter(x=>!f||x.kind==f)
- const suppliers=sourcesOf(second)
+ const suppliers=sourcesOf(base)
  if(!suppliers.includes(provider))provider=''
- const subset=second.filter(x=>comesFrom(x,provider))
- const choices=tagsFor(subset)
+ const choices=tagsFor(base)
+ if(k==='library')choices.unshift(savedTag)
  if(!choices.includes(tag))tag=''
- const terms=q.trim().replace(/\b(Analog Devices|Texas Instruments|Maxim Integrated|IEEE SSCS|ams OSRAM|Application Notes?)\b/gi,m=>m.replace(/ /g,'')).split(/\s+/).map(flat).filter(Boolean)
- const results=subset.filter(x=>tagMatch(x,tag)).map(x=>{
- const title=flat(x.title),meta=flat([x.by,x.original,x.stamp,x.keywords,field(x),x.cat,x.kind,x.lang,x.level,x.desc,x.ext,x.license,x.youtube?'YouTube':''].join(' ')),body=terms.length?flat(text[x.id]||x.html?.replace(/<[^>]*>/g,'')):''
- const points=terms.map(t=>termScore(x,t,title,meta,body))
- return {x,score:points.includes(0)?-1:points.reduce((a,b)=>a+b,0)}
+ const terms=searchTerms(q),whole=flat(q)
+ const subset=base.filter(x=>(!saved||bookmarks.has(x.id))&&(!c||field(x)===c)&&(!f||x.kind===f)&&
+  comesFrom(x,provider)&&(tag===savedTag||tagMatch(x,tag)))
+ const results=subset.map(x=>{
+  if(!terms.length)return {x,score:0}
+  const title=flat(x.title)
+  // Exact titles take precedence over source aliases contained in the title.
+  if(whole===title||whole===flat(x.original)||whole===flat(x.plenary?.title))return {x,score:terms.length*10+1}
+  const meta=flat([x.by,x.original,x.plenary?.title,x.plenary?.year,x.stamp,x.keywords,field(x),x.cat,x.kind,x.lang,x.level,x.desc,x.ext,x.license,x.youtube?'YouTube':''].join(' '))
+  const body=flat(text[x.id]||x.html?.replace(/<[^>]*>/g,''))
+  const points=terms.map(t=>termScore(x,t,title,meta,body,terms.length>1))
+  return {x,score:points.includes(0)?-1:points.reduce((a,b)=>a+b,0)}
  }).filter(x=>x.score>=0).sort((a,b)=>b.score-a.score||areas.indexOf(field(a.x))-areas.indexOf(field(b.x))||kinds.indexOf(a.x.kind)-kinds.indexOf(b.x.kind))
- const matches=!c&&!f&&!tag&&!provider&&q&&k=='library'?questions.map(([a,b],i)=>terms.every(t=>flat(a+b).includes(t))?i:-1).filter(i=>i>=0):[]
- const title=saved?'我的收藏':course?'课程与视频':'知识库'
- const european=!c&&!saved&&(provider==='ESSCIRC / ESSERC'||/^(欧固|欧洲固态电路会议|esscirc|esserc)$/i.test(q.trim()))
- const groups=european?['ESSERC 2026','ESSERC 2025','ESSERC 2024','ESSCIRC 2023'].map(year=>[year,results.filter(({x})=>x.by?.includes(year))]):
+ const showRelated=k==='library'&&terms.length&&!f&&!tag&&!provider
+ const matches=showRelated&&!c?questions.map(([a,b],i)=>terms.every(t=>flat(a+b).includes(t))?i:-1).filter(i=>i>=0):[]
+ const relatedLabs=showRelated?window.labBench?.resultsFor(q,c)||'':''
+ const title=k==='saved'?'我的收藏':course?'课程与视频':'知识库'
+ const european=!c&&!saved&&(provider==='ESSCIRC / ESSERC'||terms.some(t=>sourceNames.get(t)==='ESSCIRC / ESSERC'||t==='esscirc'||t==='esserc'))
+ const groups=european?conferenceGroups(results):
   c||q||saved?[['',results]]:areas.map(a=>[a,results.filter(({x})=>field(x)==a)]).filter(g=>g[1].length)
  const result=groups.filter(([,arr])=>arr.length).map(([name,arr])=>{
   const t=topics.find(t=>t.name===name)
@@ -356,11 +439,20 @@ function filterLibrary(k,q,c,f,tag,provider){
  }).join('')
  return intro(title,saved?'收藏保存在当前浏览器。':course?'可按来源筛选阳明交大、新竹清华、SSCS 和欧固等课程。国内播放 YouTube 视频可能需要 VPN。':local?'可搜索本机资料和开放课程。长篇 PDF 仅索引前 15,000 个字符。':'可按专业、类型或来源筛选。搜索「应用笔记」可查看厂商原文与配套实验。')+
  (course&&!q&&!c&&!f&&!tag&&!provider?learning.banner():'')+
- `<div class="filters libraryfilters">${search(q)}<select id="category" aria-label="按方向筛选"><option value="">全部方向</option>${selectOptions(cats,c)}</select><select id="format" aria-label="按类型筛选"><option value="">全部类型</option>${selectOptions(types,f)}</select><select id="provider" aria-label="按来源筛选"><option value="">全部来源</option>${selectOptions(suppliers,provider)}</select><select id="scope" aria-label="按语言、阶段或许可筛选"><option value="">更多筛选</option>${selectOptions(choices,tag)}</select></div>
- ${!saved&&!f&&!provider&&!tag?window.labBench.resultsFor(q,c):''}
+ `<div class="filters libraryfilters">${search(q)}<select id="category" aria-label="按方向筛选"><option value="">全部方向</option>${selectOptions(cats,c)}</select><select id="format" aria-label="按类型筛选"><option value="">全部类型</option>${selectOptions(types,f)}</select><select id="provider" aria-label="按来源筛选"><option value="">全部来源</option>${selectOptions(suppliers,provider)}</select><select id="scope" aria-label="按收藏、语言、阶段或许可筛选"><option value="">更多筛选</option>${selectOptions(choices,tag)}</select></div>
+ ${relatedLabs}
  ${matches.length?heading('相关问答')+`<div class="panel">${matches.map(i=>faq(i)).join('')}</div>`:''}
  <div class="stat">共 ${results.length} 项资源 ${q||f||c||tag||provider?`<a href="#${k}">清除筛选</a>`:''}</div>
- ${result||`<div class="empty panel">${icon(saved?'save':'search',30)}<h3>${saved&&!base.length?'还没有收藏':'没有符合条件的资源'}</h3><p>${saved&&!base.length?'在条目右侧点书签，就可以留到下次阅读。':'试试缩短关键词，或在不同方向查找。'}</p><a class="btn" href="#library">浏览全部资源</a></div>`}`
+ ${result||relatedLabs||matches.length?result:`<div class="empty panel">${icon(saved?'save':'search',30)}<h3>${saved&&!bookmarks.size?'还没有收藏':'没有符合条件的资源'}</h3><p>${saved&&!bookmarks.size?'在条目右侧点书签，就可以留到下次阅读。':'试试减少一个筛选条件，或缩短关键词。'}</p><a class="btn" href="#library">浏览全部资源</a></div>`}`
+}
+function conferenceGroups(results){
+ const groups=new Map()
+ for(const result of results){
+  const year=result.x.by?.match(/\b(?:ESSERC|ESSCIRC) \d{4}\b/)?.[0]||'其他场次'
+  if(!groups.has(year))groups.set(year,[])
+  groups.get(year).push(result)
+ }
+ return [...groups].sort(([a],[b])=>(parseInt(b.slice(-4))||0)-(parseInt(a.slice(-4))||0))
 }
 function detailsFor(x){
  if(x.plenary)return learning.conference(String(x.plenary.year),x.plenary.slot.split('.')[1])
@@ -397,7 +489,7 @@ function faq(i,opened=false){const [q,a,ids]=questions[i];return `<details ${ope
 function home(){
  return `<section class="hero"><div class="wrap"><div class="heroArt"></div><div class="heroText"><div class="over"></div><h1>芯片开放知识库</h1><p>从电路设计到微纳加工，<wbr>汇集课程、实验教程与科研笔记。</p>${search()}<div class="hot"><span>常用主题</span>${['运放','VLSI','Verilog','光刻','ISSCC'].map(k=>`<a href="${k==='ISSCC'?'#isscc':'#library/'+U(k)}">${k}</a>`).join('')}</div></div></div></section>
  <div class="wrap home">${heading('专业分区','paths','查看学习路线')}${topicGrid()}
- <div class="columns"><section>${heading('精选资源','library','进入知识库')}<div class="panel">${rows(markedSource?['p07','l01','d04','a01','design05']:['l01','d04','nano07','r02','design05'])}</div></section><section>${heading('科研问答','qa')}<div class="panel faqs">${[0,1,2,3].map(i=>faq(i)).join('')}</div>${heading('互动实验','lab','进入实验室')}${window.openLabChip.banner()}</section></div></div>`
+ <div class="columns"><section>${heading('精选资源','library','进入知识库')}<div class="panel">${rows(markedSource?['p07','l01','d04','a01','design05']:['l01','d04','nano07','r02','design05'])}</div></section><section>${heading('科研问答','qa')}<div class="panel faqs">${[0,1,2,3].map(i=>faq(i)).join('')}</div>${heading('互动实验','lab','进入实验室')}${window.chipBanner()}</section></div></div>`
 }
 
 
@@ -405,7 +497,6 @@ function intro(title,sub='',parent='首页',code='home'){
  return `<div class="crumb"><a href="#${code}">${parent}</a><i>/</i>${E(title)}</div><h1>${E(title)}</h1>${sub?`<p class="lead">${E(sub)}</p>`:''}`
 }
 const study=window.setupStudy({routes,index,E,icon,list,resourceRow})
-const flat=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/[\s，。·、：?？_\-]/g,'')
 function contribute(){
  return intro('参与共建','推荐一门课、一篇教程或一张能解释实验现象的图。只需准备链接和简短导读。')+
  `<div class="reading"><form class="panel paper submit" id="pitch">
@@ -429,22 +520,30 @@ function about(){
 }
 const current=()=>location.hash.slice(1).split('/').map(decode)
 function render(){
- window.labBench.close()
- window.openLabChip.close()
+ window.labBench?.close()
+ window.openLabChip?.close()
  let [k,id='',c='',f='',tag='',provider='']=current();k=k||'home'
- const active=k==='chip'?'lab':k==='read'&&c==='path'?'paths':k=='topic'?'areas':k=='path'?'paths':k=='isscc'||(k=='read'&&index.get(id)?.plenary)?'courses':k=='read'?'library':k
+ const active=k==='practice'?'paths':k==='chip'?'lab':k==='read'&&c==='path'?'paths':k=='topic'?'areas':k=='path'?'paths':k=='isscc'||(k=='read'&&index.get(id)?.plenary)?'courses':k=='read'?'library':k
  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash=='#'+active))
  $('#nav').classList.remove('show');$('.hamburger').setAttribute('aria-expanded','false')
  let view=''
- if(k=='home')view=home()
+ if(!window.ensureLabs(k,id,render)){
+  root.className='wrap sub'
+  root.innerHTML='<div class="ol-unavailable" role="status">正在加载实验组件… <a href="#courses">先看课程</a></div>'
+  return
+ }
+ const offline=window.labBench?.unavailable
+ if(offline&&['lab','practice','chip'].includes(k))view=window.labOffline()
+ else if(k=='home')view=home()
  else if(k=='isscc')view=learning.conference(id,c)
  else if(k=='areas')view=intro('专业分区','选一个方向，从主课、视频和实验开始。')+subjectDirectory()+extras()
  else if(k=='topic'&&byId(id))view=startPage(byId(id),c,f)
- else if(k=='paths')view=intro('学习路线','从入门到进阶，每个阶段都有资料、实验和自测题。进度保存在当前浏览器。')+trailList()
+ else if(k=='paths')view=intro('学习路线','从入门到进阶，每个阶段都有资料、实验和自测题。进度保存在当前浏览器。')+window.practiceBanner()+trailList()
  else if(k=='path')view=study.page(id,c)
  else if(['saved','library','courses'].includes(k))view=filterLibrary(k,id,c,f,tag,provider)
- else if(k=='read'&&index.has(id))view=(c==='path'?study.back(f,tag):c==='lab'&&f&&(index.get(id).noteLab||index.get(id).companion)===f?`<a class="path-back" href="#lab/${f}">← 返回实验 · ${E(window.labBench.name(f))}</a>`:'')+detailsFor(index.get(id))
+ else if(k=='read'&&index.has(id))view=(c==='path'?study.back(f,tag):c==='lab'&&f&&window.labBench.accompanies?.(id,f)?`<a class="path-back" href="#lab/${f}">← 返回实验 · ${E(window.labBench.name(f))}</a>`:'')+detailsFor(index.get(id))
  else if(k=='qa')view=intro('科研问答','按遇到的问题查找分析思路和对应资料。')+`<div class="panel">${questions.map((_,i)=>faq(i,i===0)).join('')}</div>`
+ else if(k==='practice')view=window.chipPractice.page(id,c)
  else if(k==='chip')view=window.openLabChip.page()
  else if(k=='lab')view=window.labBench.page(id,c,index,E)
  else if(k=='contribute')view=contribute()
@@ -462,26 +561,57 @@ function render(){
   $('.marked').style.setProperty('--stamp','url("data:image/svg+xml,'+U(mark)+'")')
  }
  if(k==='path')study.bind(id,c)
- if(k==='chip')window.openLabChip.mount(id)
- if(k=='lab'){if($('#demo'))window.labBench.open($('#demo'),id);else window.labBench.bind()}
+ if(!offline&&k==='practice'&&view)window.chipPractice.mount()
+ if(!offline&&k==='chip')window.openLabChip.mount(id)
+ if(k=='lab'&&!offline){if($('#demo'))window.labBench.open($('#demo'),id);else window.labBench.bind()}
  document.title=(root.querySelector('h1')?.textContent||'知识库')+' · FICS OpenLab'
- if(view)window.openLabView?.(k==='chip'||k==='home'?k:location.hash)
+ if(view)window.openLabView?.(k==='chip'||k==='home'||k==='practice'?k:location.hash)
+ restoreBrowse()
+}
+// Scope the list state to this history entry. Reopening the same URL from
+// the navigation bar should still start with an unfiltered experiment shelf.
+function browseEntry(){
+ const entry=history.state?.openLabBrowse
+ return entry?.hash===location.hash?entry:null
+}
+function rememberBrowse(){
+ const [key]=current()
+ if(!['library','courses','saved','topic','qa','paths','path'].includes(key)&&!$('.workshop'))return
+ const openLabBrowse={hash:location.hash,y:window.scrollY,
+  open:Array.from(root.querySelectorAll('details'),d=>d.open),
+  query:$('#lab-query')?.value,level:$('#lab-level')?.value}
+ try{history.replaceState({...history.state,openLabBrowse},'')}catch{}
+}
+function restoreBrowse(){
+ const entry=browseEntry()
+ if(!entry)return
+ const box=$('#lab-query'),level=$('#lab-level')
+ if(box&&level&&(entry.query||entry.level)){
+  box.value=entry.query||''
+  level.value=entry.level||''
+  level.dispatchEvent(new Event('change'))
+ }
+ root.querySelectorAll('details').forEach((d,i)=>{if(i<entry.open.length)d.open=entry.open[i]})
+ window.scrollTo(0,entry.y)
 }
 function filter(){
  const k=current()[0]
+ rememberBrowse()
  location.hash='#'+[(['saved','courses'].includes(k)?k:'library'),U($('#search input').value.trim()),U($('#category')?.value),U($('#format')?.value),U($('#scope')?.value),U($('#provider')?.value)].join('/').replace(/\/+$/,'')
 }
 document.addEventListener('click',e=>{
+ const a=e.target.closest('a[href^="#"]')
+ if(a&&a.hash!==location.hash&&!e.defaultPrevented&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey)rememberBrowse()
  const m=e.target.closest('.hamburger')
  if(m)m.setAttribute('aria-expanded',$('#nav').classList.toggle('show'))
  const b=e.target.closest('[data-save]')
  if(b){const id=b.dataset.save,on=toggle('saved',id)
- if(current()[0]=='saved')render()
+ if(current()[0]=='saved'||$('#scope')?.value===savedTag){rememberBrowse();render()}
  else document.querySelectorAll('[data-save="'+id+'"]').forEach(el=>el.outerHTML=saveBtn(id))
- notify(on?'已加入我的收藏':'已取消收藏')}
+ notifyChange('saved',on?'已收藏，可在知识库的「更多筛选」中查看':'已取消收藏')}
 })
 document.addEventListener('change',e=>{
- if(e.target.matches('[data-progress]')){const done=toggle('progress',e.target.dataset.progress);study.update();notify(done?'已完成本阶段':'已取消完成标记')}
+ if(e.target.matches('[data-progress]')){const done=toggle('progress',e.target.dataset.progress);study.update();notifyChange('progress',done?'已完成本阶段':'已取消完成标记')}
  if(e.target.matches('#category,#format,#scope,#provider'))filter()
  if(e.target.id=='refine'){const [,id,c='']=current();location.hash='#topic/'+id+'/'+U(c)+'/'+U(e.target.value)}
 })
@@ -500,7 +630,7 @@ window.addEventListener('hashchange',e=>{
  const was=e.oldURL.split('#')[1]?.split('/'),now=current(),stay=was?.[0]=='topic'&&now[0]=='topic'&&was[1]==now[1]&&$('.switches')
  const y=stay?Math.max(84,stay.getBoundingClientRect().top):0
  render()
- window.scrollTo(0,stay&&$('.switches')?window.scrollY+$('.switches').getBoundingClientRect().top-y:0)
+ if(!browseEntry())window.scrollTo(0,stay&&$('.switches')?window.scrollY+$('.switches').getBoundingClientRect().top-y:0)
 })
 render()
 
