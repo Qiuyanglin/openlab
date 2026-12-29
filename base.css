@@ -165,3 +165,75 @@ footer{background:white;border-top:1px solid var(--edge);font-size:14px;color:va
  .libraryfilters .search{grid-column:1/-1}
  .libraryfilters select{width:100%;font-size:14px;padding-left:12px}
 }
+
+/* Subject covers and the three-stage study map. */
+.subject-entry{display:flex;flex-direction:column;background:#fff;border-radius:14px;box-shadow:0 0 0 1px var(--edge),0 4px 8px #132e5203;overflow:hidden;transition:box-shadow .18s,transform .18s}
+.subject-entry:hover{box-shadow:0 0 0 1px #aac7ff,0 8px 20px #0e357515;transform:translateY(-2px);color:var(--blue)}
+.subject-cover{width:100%;height:auto;display:block}
+.subject-entry>div,.trail-name,.trail-node,.trail-go,.trail-node>i{display:flex;align-items:center}
+.subject-entry>div{justify-content:space-between;margin:16px 19px 0;gap:6px;flex-wrap:wrap}
+.subject-entry h3{font-size:20px;letter-spacing:.01em}
+.subject-entry span{font-size:13px;font-weight:450;color:var(--muted)}
+.subject-entry p{margin:5px 19px 18px;font-size:14px;color:#496180}
+.journey.routes.all{display:block;border:1px solid var(--edge);background:#fff;border-radius:16px;overflow:hidden}
+.journey .trail-labels,.journey a.route{display:grid;grid-template-columns:19% minmax(0,1fr) 18% 9%;align-items:center;gap:10px;padding:0 2.2%}
+.journey .trail-labels{background:#edf3fb;color:#466180;font-size:14px;height:44px}
+.trail-labels>span:first-child{padding-left:39px}
+.trail-labels b{font-weight:500;padding-left:22px}
+.trail-labels>span:nth-child(3),.trail-stats{justify-self:center}
+.journey a.route{border:0;border-top:1px solid #e6ecf5;border-radius:0;background:#fff;min-height:72px;overflow:visible}
+.journey .route:before{display:none}
+.journey a.route:hover{transform:none;background:#f6f9ff;box-shadow:none}
+.journey .route .trail-name h3{font-weight:600;max-width:none;font-size:19px;white-space:nowrap;letter-spacing:.01em}
+.trail-name>span{width:39px;color:#7f95b2;font:500 14px/1.5 ui-monospace,monospace}
+.trail-map{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center}
+.trail-node{position:relative;gap:10px;color:#334c6c;font-size:15px;z-index:0}
+.trail-node span{background:white;padding-right:10px}
+.journey a:hover .trail-node span{background:#f6f9ff}
+.trail-node i{flex:none;width:12px;height:12px;color:#fff;border:2px solid #b2c4dc;background:#fff;border-radius:50%;justify-content:center}
+.trail-node:not(:last-child):before{content:"";position:absolute;left:8px;right:9px;height:1px;background:#d2dfef;z-index:-1}
+.trail-node.current i{border-color:var(--tone);background:var(--tone);box-shadow:inset 0 0 0 2px #fff,0 0 0 4px var(--soft)}
+.trail-node.finished i{background:var(--tone);border:0}
+.trail-stats{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+.trail-go{color:var(--blue);font-size:14px;gap:8px;justify-content:flex-end;white-space:nowrap}
+.trail-go svg{transition:transform .18s}
+.journey a:hover .trail-go svg{transform:translateX(3px)}
+@media(max-width:1110px){
+ .journey .trail-labels,.journey a.route{grid-template-columns:18% minmax(0,1fr) 16% 11%;padding-inline:1.6%;gap:8px}
+ .journey .route .trail-name h3{font-size:17px}
+ .trail-node{font-size:14px;gap:6px}.trail-node span{padding-right:7px}.trail-name>span{width:29px;font-size:13px}
+ .trail-labels>span:first-child{padding-left:29px}.trail-labels b{padding-left:18px}.trail-stats,.trail-go{font-size:13px}
+}
+@media(min-width:951px) and (max-width:1070px){.subject-entry h3{font-size:17px}.subject-entry>div,.subject-entry p{margin-inline:13px}.subject-entry span{font-size:12px}}
+@media(max-width:940px){
+ .journey .trail-labels{display:none}
+ .journey a.route{grid-template-columns:auto 1fr auto;grid-template-areas:"name stats arrow" "map map map";padding:18px 22px 20px;gap:13px 15px}
+ .journey a.route:first-of-type{border-top:0}
+ .trail-name{grid-area:name}.trail-stats{grid-area:stats;justify-self:start}
+ .trail-go{grid-area:arrow}.trail-map{grid-area:map}
+ .journey .trail-map{padding-left:30px}
+ .trail-node{font-size:15px}
+}
+@media(max-width:620px){
+ .journey a.route{padding:16px;gap:12px}
+ .journey .trail-map{padding:0;grid-template-columns:1.15fr 1.05fr auto}
+ .trail-node{font-size:13px;gap:5px}
+ .trail-node i{width:9px;height:9px;border-width:1px}
+ .trail-node span{padding-right:4px}
+ .trail-node:last-child span{padding-right:0}
+ .trail-node:not(:last-child):before{right:6px}
+ .trail-name>span{width:23px;font-size:12px}.trail-stats{font-size:12px}
+ .subject-entry>div{margin:12px 13px 0;display:block}
+ .subject-entry h3{font-size:17px}
+ .subject-entry p{margin:4px 13px 12px;font-size:13px}
+ .subject-entry span{font-size:12px}
+}
+@media(max-width:515px){.trail-go{font-size:0;gap:0}.trail-go svg{width:18px}.trail-stats{justify-self:end}}
+@media(max-width:389px){
+ .journey a.route{padding:14px 11px;gap:10px 6px}
+ .trail-node{font-size:12px;gap:3px}
+ .trail-node i{width:7px;height:7px}.trail-node.current i{box-shadow:0 0 0 3px var(--soft)}
+ .journey .route .trail-name h3{font-size:16px}
+ .subject-entry>div,.subject-entry p{margin-inline:10px}.subject-entry p{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){.subject-entry:hover,.journey a:hover .trail-go svg{transform:none}}

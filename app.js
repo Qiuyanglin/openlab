@@ -79,6 +79,127 @@ function topicCard(t){
  const list=inArea(t)
  return `<a class="topiccard ${t.tone}" href="#topic/${t.id}"><div><h3>${t.name}</h3><span>${t.brief}</span></div>${smallArt(t.id)}<small>${list.length} 项资源</small></a>`
 }
+// The full subject directory uses technical illustrations. The small, line-art
+// topic glyphs stay on the homepage where the emphasis is on quick navigation.
+function subjectCover(id){
+ const palette={
+  analog:['#061f53','#0f518e','#57e7ff'],digital:['#042944','#095360','#6ef5db'],
+  rf:['#1b1552','#412888','#b9acff'],eda:['#0d1b32','#203957','#ffa866'],
+  devices:['#191550','#3c347c','#cec2ff'],fab:['#0b265e','#15457d','#95daff'],
+  materials:['#05273b','#105367','#4ce9d9'],board:['#10243e','#28445c','#ffc17c']
+ }[id]
+ const [back,glow,c]=palette,prefix='atlas-'+id
+ const seq=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
+ const line=(d,col=c,w=2,props='')=>`<path d="${d}" stroke="${col}" fill="none" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" ${props}/>`
+ const rect=(x,y,w,h,fill,props='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" ${props}/>`
+ const dot=(x,y,r,fill,props='')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" ${props}/>`
+ const series=(n,point)=>seq(n,i=>(i?'L':'M')+point(i/(n-1)).map(x=>+x.toFixed(2)).join(','))
+ const gradient=(key,colors)=>`<linearGradient id="${prefix}-${key}" x1="0%" y1="0%" x2="95%" y2="65%">${seq(colors.length,i=>`<stop offset="${i/(colors.length-1)}" stop-color="${colors[i]}"/>`)}</linearGradient>`
+ const fade=(key)=>'url(#'+prefix+'-'+key+')'
+ const pi=Math.PI,cos=Math.cos,sin=Math.sin
+ let art='',defs=gradient('bg',[back,glow])+gradient('metal',['#387db9','#94e3f7','#7381e5','#5ba8e3','#adf0ff'])
+ const grid=seq(18,i=>line('M'+(i*24+6)+' 0v180',c,.8))+seq(8,i=>line('M0 '+(6+i*24)+'h420',c,.8))
+ if(id==='analog'){
+   const wave=(a,phase)=>series(280,u=>[420*u,90-a*sin(u*5*pi-phase)])
+   art=line('M0 90H420M210 0V180',c,1.3,'opacity=".6"')+seq(70,i=>line('M'+6*i+' 87v6',c,1.2,'opacity=".6"'))
+   art+=line(wave(24,.18),'#ffca81',2.4)+line(wave(59,.72),c,12,'opacity=".1"')+line(wave(59,.72),c,3.8)
+   art+=seq(5,i=>dot((.72+pi/2+i*pi)*84/pi,90-59*(-1)**i,4,'#fff'))
+ }else if(id==='digital'){
+   art=seq(8,i=>line('M'+(i*56+14)+' 15v150',c,1,'stroke-dasharray="4 5" opacity=".52"'))
+   const channel=(bits,y,col)=>line('M-14 '+(y-bits[0]*22)+Array.from(bits,v=>'V'+(y-v*22)+'h'+448/bits.length).join(''),col,3)
+   art+=channel('0101010101010101',45,c)+channel('0011110000111100',88,'#9bceff')+channel('0000111111110000',131,'#fff')
+   art+=rect(238,12,56,156,c,'opacity=".1"')+line('M238 10V170','#ffca72',2)+dot(238,23,4,'#ffca72')+dot(238,88,4,'#ffca72')
+   art+=seq(8,i=>`<text x="${14+56*i}" y="161" fill="${c}" font-family="monospace" font-size="15" text-anchor="middle">${'00111100'[i]}</text>`)
+ }else if(id==='rf'){
+   // Polar directivity of two uniform arrays, normalized to their broadside gain.
+   const polar=(n,theta)=>{
+    const a=pi*.5*sin(theta),v=Math.abs(a)<1e-8?1:Math.abs(sin(n*a)/(n*sin(a)))
+    const r=145*Math.sqrt(v)
+    return [210+r*cos(theta),90+r*sin(theta)]
+   }
+   art=seq(6,i=>dot(210,90,25*(i+1),'none','stroke="'+c+'" opacity=".36"'))+seq(12,i=>line('M210 90l'+(cos(i*pi/6)*230)+' '+(sin(i*pi/6)*230),c,.9,'opacity=".42"'))
+   const path=series(721,u=>polar(6,2*pi*u))
+   art+='<path d="'+path+'" fill="'+c+'" opacity=".22"/>'+line(series(361,u=>polar(3,2*pi*u)),'#ffcf86',1.8,'stroke-dasharray="5 6"')+line(path,'#e1ddff',2.9)+dot(210,90,4,'#fff')
+ }else if(id==='eda'){
+   const block=(x,y,w,h,n,col)=>rect(x,y,w,h,col,'fill-opacity=".12" stroke="'+col+'" stroke-width="1.4"')+seq(n,i=>line('M'+(x+6)+' '+(y+6+i*(h-12)/Math.max(1,n-1))+'h'+(w-12),col,1.8,'opacity=".62"'))
+   art=seq(2,i=>seq(5,j=>block(16+308*i,4+36*j,80,30,4,'#90ccff')))
+   art+=block(123,18,85,91,13,c)+block(216,18,75,43,5,'#ffda9d')+block(216,69,75,40,5,'#b59fff')+block(123,117,168,45,6,'#76e2da')
+   art+=seq(2,i=>`<g transform="translate(${i?420:0} 0) scale(${i?-1:1} 1)">${seq(9,j=>{
+     const x=101+7*(j%3),y=8+19*j,end=20+17*j
+     return line('M80 '+y+'H'+x+'V'+end+'H134',j%3?'#d9aa75':'#7de4df',1.7)+dot(134,end,2.4,'#ffe7be')
+   })}</g>`)
+   art+=line('M112 0V9H305V171H112V180','#ffd293',2)
+ }else if(id==='devices'){
+   // Side view of a planar nMOS. The gate is insulated from the channel.
+   defs+='<pattern id="'+prefix+'-doping" width="13" height="13" patternUnits="userSpaceOnUse"><path d="M4 6h4" stroke="#f8f3ff" stroke-width="1.6"/></pattern>'
+   art=rect(0,83,420,97,'#756cd1')+rect(0,136,420,44,fade('doping'),'opacity=".48"')
+   art+='<path d="M50 83H150V104Q150 126 128 126H72Q50 126 50 104ZM270 83H370V104Q370 126 348 126H292Q270 126 270 104Z" fill="#75cfed"/>'
+   art+=seq(2,i=>seq(5,j=>line('M'+(64+220*i+18*j)+' 104h8m-4 -4v8',back,1.8)))
+   art+=rect(140,72,140,11,'#ebefff')+rect(140,42,140,30,'#f8b882')+rect(150,83,120,5,'#59f7e0')
+   art+=seq(3,i=>rect(85+110*i,-3,30,i===1?45:86,'#afc0ef')+rect(85+110*i,-3,9,i===1?45:86,'#e0e5ff'))
+   art+=line('M0 83H50M370 83H420','#fff',2)+seq(6,i=>dot(159+i*20,94,2.3,'#c7ffff'))
+ }else if(id==='fab'){
+   defs+='<clipPath id="'+prefix+'-disc"><path d="M-6 146A146 146 0 1 1 6 146L0 138Z"/></clipPath>'
+   art='<g transform="translate(210 96) scale(1 .51)">'+dot(0,9,147,'#4776c8')+dot(0,5,147,'#c3dcff')+'<g clip-path="url(#'+prefix+'-disc)">'+rect(-150,-150,300,300,fade('metal'))+'<g transform="rotate(-24)">'+seq(18,i=>seq(18,j=>{
+     const x=-171+19*i,y=-171+19*j
+     return rect(x,y,17,17,(i+j)%7===0?'#384fbd':'#153f8a','opacity=".59"')+rect(x+2,y+2,8,7,'#a4e7ff','opacity=".42"')
+   }))+'</g></g>'+dot(0,0,146,'none','stroke="#addbff" stroke-width="2.4"')+'</g>'
+   art+=line('M33 25h23m-11.5 -11v22M363 152h23m-11.5 -11v22','#d9faff',1.5)
+ }else if(id==='materials'){
+   const peaks=[[.14,31,.009],[.255,56,.015],[.34,26,.008],[.44,124,.012],[.52,25,.007],[.66,84,.012],[.73,34,.007],[.86,45,.011]]
+   const spectrum=u=>152-9*Math.exp(-4*u)-peaks.reduce((s,[x,h,w])=>s+h/(1+((u-x)/w)**2),0)
+   const d=series(421,u=>[420*u,spectrum(u)+Math.sin(811*u)*1.3])
+   art='<path d="'+d+'V168H0Z" fill="'+c+'" opacity=".18"/>'+line(d,c,2.8)
+   art+=peaks.map(([x])=>line('M'+420*x+' 166v-8','#ffd38d',2.8)).join('')+line('M0 168H420',c,1.2)
+ }else if(id==='board'){
+   art=seq(2,i=>`<g transform="translate(${i?420:0} 0) scale(${i?-1:1} 1)">${seq(8,j=>{
+    const y=34+j*16,a=j<4?-1:1,x=126-Math.abs(3.5-j)*8
+    return line('M156 '+y+'H'+x+'l-28 '+28*a+'H0',c,2.5)+dot(x-46,y+28*a,5,'#17324a','stroke="'+c+'" stroke-width="2.2"')+rect(141,y-3,17,6,'#ffd9a8')
+   })}</g>`)
+   art+=seq(6,i=>rect(166+16*i,0,7,180,'#e7ab67'))+rect(155,20,110,140,'#06162b','rx="7" stroke="#80abcb" stroke-width="1.8"')+rect(164,29,92,122,'#162f46','rx="3"')+dot(177,43,5,'#f1d098')
+   art+=seq(2,i=>seq(3,j=>rect(35+i*330,68+j*17,20,8,'#141c28','rx="2" stroke="#e9dcc2" stroke-width="1.6"')))
+ }
+ return `<svg class="subject-cover" aria-hidden="true" viewBox="0 0 420 180"><defs>${defs}</defs>${rect(0,0,420,180,fade('bg'))}<g opacity=".16">${grid}</g>${art}</svg>`
+}
+function subjectDirectory(){
+ return `<div class="grid8 subject-directory">${topics.map(t=>`<a class="subject-entry" href="#topic/${t.id}">
+   ${subjectCover(t.id)}
+   <div><h3>${t.name}</h3><span>${inArea(t).length} 项资源</span></div><p>${t.brief}</p></a>`).join('')}</div>`
+}
+
+// Each column names a concrete destination in that part of the course.
+const routeTopics={
+ analog:['晶体管与放大器','反馈与滤波','数据转换'],
+ digital:['逻辑与 RTL','时序与状态机','接口与低功耗'],
+ rf:['接收链与匹配','噪声与混频','采样与发射'],
+ fab:['光刻与氧化','刻蚀与掺杂','堆叠与良率'],
+ board:['原理图与测点','供电与采样','眼图与复测'],
+ eda:['网表与连接','模型与时序','流水线与互连'],
+ devices:['能带与 PN 结','MOS 特性','缩放与失配'],
+ materials:['形貌测量','衍射与光谱','薄膜电阻率'],
+ paper:['问题与原理图','复核频谱','指标与证据']
+}
+function trailRow(r,i){
+ const progress=new Set(list('progress'))
+ const complete=s=>progress.has(r.id+s.key)
+ const next=r.steps.find(s=>!complete(s)), done=r.steps.filter(complete).length
+ const state=done?(next?'继续学习':'已完成'):'开始学习'
+ const node=(part,j)=>{
+   const set=r.steps.filter(s=>s.level===part)
+   const status=set.every(complete)?'finished':next?.level===part?'current':''
+   return `<span class="trail-node ${status}" aria-label="${part} · ${routeTopics[r.id][j]}"><i>${status==='finished'?icon('check',12):''}</i><span>${routeTopics[r.id][j]}</span></span>`
+ }
+ return `<a class="route ${r.tone}" href="#path/${r.id}${done&&next?'/'+next.key:''}">
+   <div class="trail-name"><span>${String(i+1).padStart(2,'0')}</span><h3>${r.name}</h3></div>
+   <div class="trail-map">${['入门','提高','进阶'].map(node).join('')}</div>
+   <span class="trail-stats">${done?'已完成 '+done+'/'+r.steps.length:r.steps.length+' 个阶段'} · ${r.steps.reduce((n,s)=>n+s.labs.length,0)} 个实验</span>
+   <span class="trail-go">${state}<svg viewBox="0 0 18 18" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 9H16M10 3L16 9L10 15"/></svg></span>
+ </a>`
+}
+function trailList(){
+ return `<div class="routes all journey"><div class="trail-labels" aria-hidden="true"><span>学习方向</span><div class="trail-map"><b>入门</b><b>提高</b><b>进阶</b></div><span>阶段与实验</span><span></span></div>${routes.map(trailRow).join('')}</div>`
+}
+
 function topicGrid(){return `<div class="grid8">${topics.map(topicCard).join('')}</div>`}
 function extras(){
  return `<div class="extras">${['科研通识',...(local?['校园生活']:[])].map(name=>`<a href="#library//${U(name)}">${name} <span>${items.filter(x=>field(x)==name).length}</span></a>`).join('')}${markedSource?`<a href="#library/${U(markedSource.stamp)}">${E(markedSource.stamp)} <span>${items.filter(x=>x.stamp===markedSource.stamp).length}</span></a>`:''}<a href="#qa">科研问答</a><a href="#library">浏览全部资源</a></div>`
@@ -270,9 +391,9 @@ function render(){
  let view=''
  if(k=='home')view=home()
  else if(k=='isscc')view=learning.conference(id,c)
- else if(k=='areas')view=intro('专业分区','每个方向都从一门主课、一段视频和一个实验开始。')+topicGrid()+extras()
+ else if(k=='areas')view=intro('专业分区','选一个方向，从主课、视频和实验开始。')+subjectDirectory()+extras()
  else if(k=='topic'&&byId(id))view=startPage(byId(id),c,f)
- else if(k=='paths')view=intro('学习路线','按方向从入门学到进阶。每个阶段都有核心资料、互动实验和自测题，进度保存在当前浏览器。')+`<div class="routes all">${routes.map(pathCard).join('')}</div>`
+ else if(k=='paths')view=intro('学习路线','从入门到进阶，每个阶段都有资料、实验和自测题。进度保存在当前浏览器。')+trailList()
  else if(k=='path')view=study.page(id,c)
  else if(['saved','library','courses'].includes(k))view=filterLibrary(k,id,c,f,tag,provider)
  else if(k=='read'&&index.has(id))view=(c==='path'?study.back(f,tag):'')+detailsFor(index.get(id))
